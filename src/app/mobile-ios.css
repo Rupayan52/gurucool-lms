@@ -168,120 +168,17 @@ button:active, a:active, [role="button"]:active {
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* ==========================================================================
-   UNIVERSAL LIGHT / DARK THEME ENGINE (data-gc-theme="light" | "dark")
-   ========================================================================== */
-html[data-gc-theme="light"] body,
-html[data-gc-theme="light"] .gc-mobile-shell-active,
-html[data-gc-theme="light"] .gc-fast-viewport > div,
-html[data-gc-theme="light"] main {
-  background-color: #F8FAFC !important;
-  color: #0F172A !important;
-}
-
-/* Convert hardcoded dark cards on Student Profile, Live Player, Doubts, etc. when Light Mode is active */
-html[data-gc-theme="light"] .gc-mobile-shell-active [class*="bg-[#0"],
-html[data-gc-theme="light"] .gc-mobile-shell-active [class*="bg-[#1"],
-html[data-gc-theme="light"] .gc-mobile-shell-active .bg-slate-950,
-html[data-gc-theme="light"] .gc-mobile-shell-active .bg-slate-900,
-html[data-gc-theme="light"] .gc-mobile-shell-active .bg-gray-900 {
-  background-color: #FFFFFF !important;
-  color: #0F172A !important;
-  border-color: #E2E8F0 !important;
-}
-
-html[data-gc-theme="light"] .gc-mobile-shell-active .text-white:not(button):not([class*="bg-indigo-"]):not([class*="bg-blue-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-pink-"]) {
-  color: #0F172A !important;
-}
-
-html[data-gc-theme="light"] .gc-mobile-shell-active .text-slate-300,
-html[data-gc-theme="light"] .gc-mobile-shell-active .text-slate-400 {
-  color: #475569 !important;
-}
-
-/* Convert light pages/cards when Dark Mode is active */
-html[data-gc-theme="dark"] body,
-html[data-gc-theme="dark"] .gc-mobile-shell-active,
-html[data-gc-theme="dark"] .gc-fast-viewport > div,
-html[data-gc-theme="dark"] main {
-  background-color: #0B0F19 !important;
-  color: #F8FAFC !important;
-}
-
-html[data-gc-theme="dark"] .gc-mobile-shell-active .bg-\[\#F8FAFC\],
-html[data-gc-theme="dark"] .gc-mobile-shell-active .bg-slate-50 {
-  background-color: #0F1523 !important;
-  color: #F1F5F9 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-html[data-gc-theme="dark"] .gc-mobile-shell-active .bg-white:not([class*="fixed"]) {
-  background-color: #151C2C !important;
-  color: #F8FAFC !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
-}
-
-html[data-gc-theme="dark"] .gc-mobile-shell-active .text-slate-900:not([class*="bg-white"] *),
-html[data-gc-theme="dark"] .gc-mobile-shell-active .text-slate-800:not([class*="bg-white"] *),
-html[data-gc-theme="dark"] .gc-mobile-shell-active .text-slate-700:not([class*="bg-white"] *) {
-  color: #F1F5F9 !important;
-}
 
 /* ==========================================================================
-   PHASE 4 UI/UX LUXURY GLASSMORPHISM & GLOW SYSTEM
+   WARM DAYLIGHT EDITORIAL HOMEPAGE SURFACE (ISOLATED FROM PORTAL THEME)
    ========================================================================== */
-.gc-glass-card {
-  background: rgba(21, 28, 44, 0.75);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+#gc-home-surface {
+  background-color: #FAF9F6 !important;
+  color: #111827 !important;
+  color-scheme: light;
 }
 
-html[data-gc-theme="light"] .gc-glass-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
-}
-
-.gc-glow-accent {
-  box-shadow: 0 0 25px rgba(99, 102, 241, 0.35);
-}
-
-@keyframes gcSkeletonShimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-.gc-skeleton {
-  background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.04) 75%);
-  background-size: 200% 100%;
-  animation: gcSkeletonShimmer 1.6s infinite linear;
-}
-
-/* ==========================================================================
-   FORCE HIDE DESKTOP TOPBAR ON MOBILE (Framer Motion Safe)
-   ========================================================================== */
-html[data-mobile-app="true"] .gc-fast-viewport header:has(input[placeholder*="Search"]),
-html[data-mobile-app="true"] .gc-fast-viewport div.border-b:has(input[placeholder*="Search"]) {
-  display: none !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  height: 0 !important;
-  overflow: hidden !important;
-}
-
-/* ==========================================================================
-   FLAGSHIP LANDING PAGE OBSIDIAN PALETTE GUARD
-   ========================================================================== */
-#gc-flagship-landing {
-  background-color: #04060D !important;
-  color: #F8FAFC !important;
-}
-
-.gc-dot-grid {
-  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
-  background-size: 24px 24px;
+.gc-paper-grid {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.065) 1px, transparent 1px);
+  background-size: 22px 22px;
 }

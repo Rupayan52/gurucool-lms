@@ -70,6 +70,11 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   // 1. Initialize & Apply Universal Theme Engine ("dark" | "light")
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!isTeacherRoute && !isStudentRoute) {
+      document.documentElement.removeAttribute("data-gc-theme");
+      document.documentElement.classList.remove("dark");
+      return;
+    }
     const savedTheme = localStorage.getItem("gc_theme_mode") as "dark" | "light" | null;
     const defaultTheme = savedTheme || (isTeacherRoute ? "light" : "dark");
     setThemeMode(defaultTheme);
@@ -79,7 +84,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     } else {
       document.documentElement.classList.remove("dark");
     }
-  }, [isTeacherRoute]);
+  }, [isTeacherRoute, isStudentRoute, pathname]);
 
   const applyThemeMode = (nextTheme: "dark" | "light") => {
     setThemeMode(nextTheme);
