@@ -272,3 +272,16 @@ html[data-mobile-app="true"] .gc-fast-viewport div.border-b:has(input[placeholde
   height: 0 !important;
   overflow: hidden !important;
 }
+
+/* ==========================================================================
+   FLAGSHIP LANDING PAGE OBSIDIAN PALETTE GUARD
+   ========================================================================== */
+#gc-flagship-landing {
+  background-color: #04060D !important;
+  color: #F8FAFC !important;
+}
+
+.gc-dot-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
