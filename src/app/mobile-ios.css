@@ -182,3 +182,17 @@ button:active, a:active, [role="button"]:active {
   background-image: radial-gradient(rgba(15, 23, 42, 0.065) 1px, transparent 1px);
   background-size: 22px 22px;
 }
+
+/* ==========================================================================
+   EDITORIAL WARM CANVAS UTILITIES (PUBLIC HOME ONLY)
+   ========================================================================== */
+#gc-home-surface {
+  background-color: #FBF9F5 !important;
+  color: #141518 !important;
+  color-scheme: light;
+}
+
+.gc-editorial-grain {
+  background-image: radial-gradient(rgba(20, 21, 24, 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
