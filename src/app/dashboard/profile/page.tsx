@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 
 const BANNER_THEMES: Record<string, { label: string; classes: string }> = {
   INDIGO_CYBER: { label: "Indigo", classes: "from-indigo-600 via-violet-600 to-slate-900" },
@@ -206,20 +207,20 @@ export default function StudentProfileDossierPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-5xl mx-auto pb-28 space-y-5">
-      {/* CLEAN PROFILE HEADER CARD */}
+      {/* CLEAN PROFILE HEADER CARD (Zero Banner/Name Collision) */}
       <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 shadow-[0_6px_28px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className={`h-24 sm:h-28 bg-gradient-to-r ${activeBannerClass} px-5 py-3.5 flex items-start justify-between`}>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/30 backdrop-blur-md text-white text-[11px] font-bold">
+        <div className={`h-24 sm:h-28 bg-gradient-to-r ${activeBannerClass} px-4 sm:px-6 py-3.5 flex items-start justify-between gap-2`}>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md text-white text-[10.5px] font-bold shrink-0">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
             {availability}
           </span>
-          <div className="flex items-center gap-1 bg-black/30 backdrop-blur-md p-1 rounded-full">
+          <div className="flex items-center gap-1 bg-black/30 backdrop-blur-md p-1 rounded-full overflow-x-auto hide-scrollbar">
             {Object.entries(BANNER_THEMES).map(([key, theme]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setBannerTheme(key)}
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all ${
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all whitespace-nowrap ${
                   bannerTheme === key ? "bg-white text-slate-900" : "text-white/80 hover:text-white"
                 }`}
               >
@@ -229,64 +230,70 @@ export default function StudentProfileDossierPage() {
           </div>
         </div>
 
-        <div className="px-5 sm:px-7 pb-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 mb-5">
-            <div className="flex items-end gap-4">
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white dark:border-[#161925] bg-indigo-100 dark:bg-indigo-950 shadow-md overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-2xl sm:text-3xl font-extrabold text-indigo-700 dark:text-indigo-300">
-                    {name?.charAt(0)?.toUpperCase() || "S"}
-                  </span>
-                )}
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="text-[10px] font-bold text-white">Edit</span>
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  ref={fileInputRef}
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
+        {/* Avatar rises neatly over banner; Name & details sit cleanly BELOW banner */}
+        <div className="px-5 sm:px-7 pb-5">
+          <div className="flex items-end justify-between gap-3">
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="-mt-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white dark:border-[#161925] bg-indigo-100 dark:bg-indigo-950 shadow-md overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-2xl sm:text-3xl font-extrabold text-indigo-700 dark:text-indigo-300">
+                  {name?.charAt(0)?.toUpperCase() || "S"}
+                </span>
+              )}
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <span className="text-[10px] font-bold text-white">Edit</span>
               </div>
-
-              <div className="pb-1 min-w-0">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">
-                  {name || "Student"}
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {phone || user.email}
-                </p>
-                <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
-                  {targetExam || institution || "Verified GuruCool Student"}
-                </p>
-              </div>
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="pt-3 flex items-center gap-3">
               <div className="hidden sm:block text-right">
                 <p className="text-[11px] font-bold text-slate-500">Profile {completenessPct}%</p>
-                <div className="w-28 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full mt-1 overflow-hidden">
-                  <div
-                    className="h-full bg-indigo-600 rounded-full"
-                    style={{ width: `${completenessPct}%` }}
-                  />
+                <div className="w-24 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full mt-1 overflow-hidden">
+                  <div className="h-full bg-indigo-600 rounded-full" style={{ width: `${completenessPct}%` }} />
                 </div>
               </div>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={handleSaveAll}
                 disabled={saving}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-50"
+                className="px-4 sm:px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white font-bold text-xs shadow-sm transition-colors disabled:opacity-50"
               >
                 {saving ? "Saving..." : savedBanner ? "✓ Saved" : "Save Changes"}
-              </button>
+              </motion.button>
             </div>
+          </div>
+
+          {/* Crisp Identity Block Completely Below Banner */}
+          <div className="mt-3 mb-5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {name || "Student"}
+              </h1>
+              <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">
+                {completenessPct}% complete
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              {phone ? `${phone} • ` : ""}
+              {user.email}
+            </p>
+            {(targetExam || institution) && (
+              <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
+                {[targetExam, institution].filter(Boolean).join(" • ")}
+              </p>
+            )}
           </div>
 
           {/* Compact 4-Stat Strip */}
@@ -318,13 +325,13 @@ export default function StudentProfileDossierPage() {
           </div>
         </div>
 
-        {/* PW-STYLE CLEAN HORIZONTAL UNDERLINE TABS */}
-        <div className="px-5 sm:px-7 border-t border-slate-100 dark:border-white/10 flex items-center gap-6 overflow-x-auto hide-scrollbar">
+        {/* 4 EQUAL-FIT SPRING TABS (Zero Right-Edge Clipping on 360px Mobile) */}
+        <div className="grid grid-cols-4 border-t border-slate-100 dark:border-white/10 px-2 sm:px-6">
           {(
             [
               { id: "IDENTITY", label: "Identity" },
               { id: "ACADEMICS", label: "Academics" },
-              { id: "GUARDIAN_LINKS", label: "Guardian & Links" },
+              { id: "GUARDIAN_LINKS", label: "Guardian" },
               { id: "TRANSCRIPT", label: "Transcript" },
             ] as const
           ).map((t) => {
@@ -334,13 +341,20 @@ export default function StudentProfileDossierPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`py-3.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
+                className={`relative py-3.5 text-[11.5px] sm:text-sm font-bold text-center transition-colors ${
                   active
-                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400"
+                    ? "text-indigo-600 dark:text-indigo-400"
+                    : "text-slate-500 hover:text-slate-900 dark:text-slate-400"
                 }`}
               >
                 {t.label}
+                {active && (
+                  <motion.span
+                    layoutId="studentProfileTabUnderline"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-t-full bg-indigo-600 dark:bg-indigo-400"
+                  />
+                )}
               </button>
             );
           })}
@@ -553,10 +567,7 @@ export default function StudentProfileDossierPage() {
               </h2>
               <p className="text-xs text-slate-500">Live verified academic records</p>
             </div>
-            <Link
-              href="/dashboard/curriculum"
-              className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs"
-            >
+            <Link href="/dashboard/curriculum" className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">
               Open Courses →
             </Link>
           </div>
