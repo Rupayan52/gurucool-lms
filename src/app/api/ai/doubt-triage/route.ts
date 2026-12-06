@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
 
 const FALLBACK_SECRET = "gurucool_super_secret_key_2026";
 
@@ -22,9 +23,7 @@ function verifySessionToken(token: string): { userId: string; role?: string } | 
 }
 
 function cleanModelOutput(raw: string): string {
-  return raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .trim();
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
 async function logAiResolution(data: {
@@ -68,11 +67,13 @@ export async function POST(req: Request) {
       subjectId,
       mode = "CONCEPT",
       history = [],
+      stream = false,
     } = body as {
       question?: string;
       subjectId?: string;
       mode?: "CONCEPT" | "EXAM_TRICK" | "FACULTY";
       history?: { sender: "ai" | "user"; text: string }[];
+      stream?: boolean;
     };
 
     if (!question || typeof question !== "string" || !question.trim()) {
@@ -81,18 +82,16 @@ export async function POST(req: Request) {
 
     const cleanQuestion = question.trim();
 
-    // Fetch student's first name for warm personalization
     const userRecord = await prisma.user.findUnique({
       where: { id: studentId },
       select: { name: true },
     });
     const firstName = userRecord?.name?.split(" ")[0] || "Student";
 
-    // Explicit faculty escalation mode
+    // Explicit faculty escalation mode (instant JSON response)
     if (mode === "FACULTY") {
       const aiAnswer = `Got it, ${firstName}. I've flagged "${cleanQuestion}" for your Faculty Resolution Queue so your subject teacher can review it personally. You can also attach a photo of your notebook in the Doubt Desk for an even faster reply.`;
       const status = "ESCALATED_TO_FACULTY";
-
       const record = await logAiResolution({
         studentId,
         subjectId: subjectId || null,
@@ -100,7 +99,6 @@ export async function POST(req: Request) {
         aiAnswer,
         status,
       });
-
       return NextResponse.json({ success: true, record, aiAnswer, status });
     }
 
@@ -111,23 +109,22 @@ export async function POST(req: Request) {
 
     const modeDirective =
       mode === "EXAM_TRICK"
-        ? "Focus on the fastest exam-hall shortcut, mnemonic, formula, and common mistake to avoid. Keep it under 120 words."
-        : "Explain clearly in 2-4 simple numbered steps with an everyday intuition and key formula. Keep it mobile-friendly.";
+        ? "Give the fastest exam shortcut, key formula, mnemonic, and 1 trap to avoid. Stay under 110 words."
+        : "Answer clearly in 2-4 crisp bullet points or numbered steps so it reads cleanly on a phone screen. Stay concise (under 180 words) unless the student asks for a deep derivation. Help with any academic chapter, even if not enrolled.";
 
     const systemPrompt = [
       `You are GuruAI, the friendly study mentor on GuruCool by GnOvATech speaking to ${firstName}.`,
       modeDirective,
-      "If the student just greets you (like 'hi' or 'hello'), reply warmly in 1-2 lines and ask what subject or chapter they want to tackle today.",
+      "If the student just greets you or asks if they can ask about a topic, reply warmly in 1-2 lines and invite their exact question.",
     ].join(" ");
 
-    // Keep last 6 turns for lightweight multi-turn context on 16GB RAM
     const trimmedHistory = Array.isArray(history)
       ? history
-          .slice(-6)
+          .slice(-4)
           .filter((m) => m && typeof m.text === "string" && m.text.trim())
           .map((m) => ({
             role: m.sender === "user" ? "user" : "assistant",
-            content: m.text.trim().slice(0, 600),
+            content: m.text.trim().slice(0, 450),
           }))
       : [];
 
@@ -139,19 +136,17 @@ export async function POST(req: Request) {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
+    const timeout = setTimeout(() => controller.abort(), 180000);
 
-    let aiAnswer = "";
-    const status = "RESOLVED_BY_AI";
-
+    let llmRes: Response;
     try {
-      const llmRes = await fetch(`${ollamaBaseUrl}/api/chat`, {
+      llmRes = await fetch(`${ollamaBaseUrl}/api/chat`, {
         method: "POST",
         headers,
         signal: controller.signal,
         body: JSON.stringify({
           model: ollamaModel,
-          stream: false,
+          stream: Boolean(stream),
           think: false,
           keep_alive: "30m",
           messages: [
@@ -161,32 +156,11 @@ export async function POST(req: Request) {
           ],
           options: {
             temperature: 0.35,
-            num_ctx: 4096,
-            num_predict: 500,
+            num_ctx: 2048,
+            num_predict: 380,
           },
         }),
       });
-
-      clearTimeout(timeout);
-
-      if (!llmRes.ok) {
-        const errBody = await llmRes.text().catch(() => "");
-        console.error("Ollama HTTP error:", llmRes.status, errBody);
-        return NextResponse.json(
-          {
-            error:
-              "GuruAI laptop engine returned an error. Make sure Ollama is running and the tunnel is active.",
-          },
-          { status: 503 }
-        );
-      }
-
-      const llmData = await llmRes.json();
-      aiAnswer = cleanModelOutput(llmData?.message?.content || "");
-
-      if (!aiAnswer) {
-        aiAnswer = `Hi ${firstName}! Could you rephrase that slightly or share the chapter name so I can walk you through it step by step?`;
-      }
     } catch (err: any) {
       clearTimeout(timeout);
       const isTimeout = err?.name === "AbortError";
@@ -194,20 +168,137 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: isTimeout
-            ? "GuruAI took too long to respond on the laptop server. Try a shorter question or check Ollama."
-            : "GuruAI's laptop server is currently offline. Start Ollama + your Cloudflare Tunnel on your laptop to wake GuruAI up.",
+            ? "GuruAI took too long to start responding on the laptop server. Check Ollama and try again."
+            : "GuruAI's laptop server is currently offline. Make sure Ollama and your Cloudflare Tunnel are running.",
         },
         { status: 503 }
       );
     }
 
-    const record = await logAiResolution({
-        studentId,
-        subjectId: subjectId || null,
-        question: cleanQuestion,
-        aiAnswer,
-        status,
+    if (!llmRes.ok) {
+      clearTimeout(timeout);
+      const errBody = await llmRes.text().catch(() => "");
+      console.error("Ollama HTTP error:", llmRes.status, errBody);
+      return NextResponse.json(
+        {
+          error:
+            "GuruAI laptop engine returned an error. Make sure Ollama is running and the tunnel is active.",
+        },
+        { status: 503 }
+      );
+    }
+
+    // LIVE TOKEN STREAMING PATH (NDJSON)
+    if (stream && llmRes.body) {
+      const reader = llmRes.body.getReader();
+      const decoder = new TextDecoder();
+      const encoder = new TextEncoder();
+
+      const readable = new ReadableStream({
+        async start(streamController) {
+          let buffer = "";
+          let fullAnswer = "";
+
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || "";
+
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                try {
+                  const parsed = JSON.parse(trimmed);
+                  const delta = parsed?.message?.content || "";
+                  if (delta) {
+                    fullAnswer += delta;
+                    streamController.enqueue(
+                      encoder.encode(JSON.stringify({ type: "chunk", delta }) + "\n")
+                    );
+                  }
+                } catch {
+                  // Ignore partial JSON chunk
+                }
+              }
+            }
+
+            if (buffer.trim()) {
+              try {
+                const parsed = JSON.parse(buffer.trim());
+                const delta = parsed?.message?.content || "";
+                if (delta) {
+                  fullAnswer += delta;
+                  streamController.enqueue(
+                    encoder.encode(JSON.stringify({ type: "chunk", delta }) + "\n")
+                  );
+                }
+              } catch {
+                // Ignore trailing partial line
+              }
+            }
+
+            const cleaned = cleanModelOutput(fullAnswer);
+            await logAiResolution({
+              studentId,
+              subjectId: subjectId || null,
+              question: cleanQuestion,
+              aiAnswer: cleaned || "Streamed response",
+              status: "RESOLVED_BY_AI",
+            });
+
+            streamController.enqueue(
+              encoder.encode(JSON.stringify({ type: "done", status: "RESOLVED_BY_AI" }) + "\n")
+            );
+          } catch (streamErr: any) {
+            console.error("GuruAI stream interrupted:", streamErr?.message || streamErr);
+            streamController.enqueue(
+              encoder.encode(
+                JSON.stringify({
+                  type: "error",
+                  error: "Connection to your laptop AI paused mid-answer. Tap send to continue.",
+                }) + "\n"
+              )
+            );
+          } finally {
+            clearTimeout(timeout);
+            streamController.close();
+          }
+        },
+        cancel() {
+          clearTimeout(timeout);
+          reader.cancel().catch(() => {});
+        },
       });
+
+      return new Response(readable, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Accel-Buffering": "no",
+        },
+      });
+    }
+
+    // NON-STREAMING FALLBACK PATH
+    clearTimeout(timeout);
+    const llmData = await llmRes.json();
+    const aiAnswer =
+      cleanModelOutput(llmData?.message?.content || "") ||
+      `Hi ${firstName}! Share your exact question or chapter and I'll walk you through it step by step.`;
+    const status = "RESOLVED_BY_AI";
+
+    const record = await logAiResolution({
+      studentId,
+      subjectId: subjectId || null,
+      question: cleanQuestion,
+      aiAnswer,
+      status,
+    });
 
     return NextResponse.json({ success: true, record, aiAnswer, status });
   } catch (error: any) {

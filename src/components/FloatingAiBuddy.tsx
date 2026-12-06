@@ -13,6 +13,7 @@ interface ChatMessage {
   time: string;
   badge?: string;
   escalated?: boolean;
+  streaming?: boolean;
 }
 
 const STARTER_CHIPS = [
@@ -40,7 +41,6 @@ export function FloatingAiBuddy() {
   const isHiddenRoute =
     pathname?.startsWith("/dashboard/forum") || pathname?.startsWith("/dashboard/profile");
 
-  // Allow any page (e.g., Study Home quick-ask bar) to open GuruAI with an optional prompt
   useEffect(() => {
     const onOpenBuddy = (e: Event) => {
       const detail = (e as CustomEvent)?.detail;
@@ -56,7 +56,6 @@ export function FloatingAiBuddy() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Seed friendly staggered intro bubbles on first open
   useEffect(() => {
     if (open && messages.length === 0) {
       const t = nowTime();
@@ -77,7 +76,6 @@ export function FloatingAiBuddy() {
     }
   }, [open, messages.length]);
 
-  // Lock background scroll & auto-scroll chat to latest message
   useEffect(() => {
     if (typeof document === "undefined") return;
     if (open) {
@@ -110,14 +108,16 @@ export function FloatingAiBuddy() {
       time: timestamp,
     };
 
+    const recentHistory = messages
+      .filter((m) => !m.id.startsWith("welcome-") && !m.streaming && m.text.trim())
+      .slice(-4)
+      .map((m) => ({ sender: m.sender, text: m.text }));
+
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
 
-    const recentHistory = messages
-      .filter((m) => !m.id.startsWith("welcome-"))
-      .slice(-6)
-      .map((m) => ({ sender: m.sender, text: m.text }));
+    const shouldStream = activeMode !== "FACULTY";
 
     try {
       const res = await fetch("/api/ai/doubt-triage", {
@@ -127,10 +127,110 @@ export function FloatingAiBuddy() {
           question: cleanQ,
           mode: activeMode,
           history: recentHistory,
+          stream: shouldStream,
         }),
       });
-      const data = await res.json();
 
+      const contentType = res.headers.get("content-type") || "";
+
+      // STREAMING NDJSON PATH
+      if (res.ok && contentType.includes("application/x-ndjson") && res.body) {
+        const aiMsgId = `a-${Date.now()}`;
+        let createdBubble = false;
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            try {
+              const evt = JSON.parse(trimmed);
+              if (evt.type === "chunk" && evt.delta) {
+                if (!createdBubble) {
+                  createdBubble = true;
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: aiMsgId,
+                      sender: "ai",
+                      text: evt.delta,
+                      time: nowTime(),
+                      badge: "Instant AI Resolution",
+                      streaming: true,
+                    },
+                  ]);
+                } else {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === aiMsgId ? { ...m, text: m.text + evt.delta } : m
+                    )
+                  );
+                }
+              } else if (evt.type === "error") {
+                if (!createdBubble) {
+                  createdBubble = true;
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: aiMsgId,
+                      sender: "ai",
+                      text: evt.error || "Stream paused. Please try again.",
+                      time: nowTime(),
+                    },
+                  ]);
+                } else {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === aiMsgId
+                        ? { ...m, text: `${m.text}\n\n(${evt.error})`, streaming: false }
+                        : m
+                    )
+                  );
+                }
+              } else if (evt.type === "done") {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === aiMsgId ? { ...m, streaming: false, time: nowTime() } : m
+                  )
+                );
+              }
+            } catch {
+              // Ignore malformed partial line
+            }
+          }
+        }
+
+        if (!createdBubble) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: aiMsgId,
+              sender: "ai",
+              text: "I'm ready! Could you share a bit more detail on the question?",
+              time: nowTime(),
+              badge: "Instant AI Resolution",
+            },
+          ]);
+        } else {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === aiMsgId ? { ...m, streaming: false } : m))
+          );
+        }
+        return;
+      }
+
+      // STANDARD JSON PATH (Faculty Escalation or Error)
+      const data = await res.json();
       if (res.ok) {
         const isEscalated = data.status === "ESCALATED_TO_FACULTY";
         setMessages((prev) => [
@@ -170,9 +270,10 @@ export function FloatingAiBuddy() {
     }
   };
 
+  const hasActiveStream = messages.some((m) => m.streaming);
+
   return (
     <>
-      {/* FLOATING ORB (Hidden on Profile & Hubs so it never obstructs controls) */}
       {!isHiddenRoute && !open && (
         <motion.button
           type="button"
@@ -199,7 +300,6 @@ export function FloatingAiBuddy() {
         </motion.button>
       )}
 
-      {/* FULL-SCREEN IMMERSIVE CONVERSATIONAL GURU-AI OVERLAY (Covers Topbar & Bottom Nav) */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -210,7 +310,6 @@ export function FloatingAiBuddy() {
             style={{ zIndex: 10000 }}
             className="fixed inset-0 h-[100dvh] w-full flex flex-col bg-[#F5F6FA] dark:bg-[#0B0D14] text-slate-900 dark:text-slate-100"
           >
-            {/* Subtle Academic Pattern Wallpaper */}
             <div
               className="pointer-events-none absolute inset-0 opacity-[0.045] dark:opacity-[0.06]"
               style={{
@@ -220,7 +319,6 @@ export function FloatingAiBuddy() {
               }}
             />
 
-            {/* Top Native Chat Header */}
             <header className="relative z-10 shrink-0 h-16 px-4 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -263,7 +361,6 @@ export function FloatingAiBuddy() {
               </button>
             </header>
 
-            {/* Conversational Stream */}
             <div
               ref={scrollRef}
               className="relative z-10 flex-1 overflow-y-auto px-4 py-5 space-y-3.5 max-w-2xl w-full mx-auto"
@@ -275,7 +372,7 @@ export function FloatingAiBuddy() {
                     key={msg.id}
                     initial={{ opacity: 0, y: 10, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.22, delay: idx < 2 ? idx * 0.08 : 0 }}
+                    transition={{ duration: 0.2, delay: idx < 2 ? idx * 0.08 : 0 }}
                     className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                   >
                     <div
@@ -296,7 +393,12 @@ export function FloatingAiBuddy() {
                           {msg.badge}
                         </span>
                       )}
-                      <p className="whitespace-pre-wrap">{msg.text}</p>
+                      <p className="whitespace-pre-wrap">
+                        {msg.text}
+                        {msg.streaming && (
+                          <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-indigo-500 animate-pulse rounded-xs" />
+                        )}
+                      </p>
 
                       {msg.escalated && (
                         <button
@@ -316,7 +418,6 @@ export function FloatingAiBuddy() {
                 );
               })}
 
-              {/* Tappable Starter Cards (shown before user's first question) */}
               {messages.length <= 2 && !loading && (
                 <motion.div
                   initial={{ opacity: 0, y: 12 }}
@@ -347,8 +448,7 @@ export function FloatingAiBuddy() {
                 </motion.div>
               )}
 
-              {/* Animated Typing Indicator */}
-              {loading && (
+              {loading && !hasActiveStream && (
                 <div className="flex items-start">
                   <div className="px-4 py-3 rounded-2xl rounded-bl-md bg-white dark:bg-[#171B2A] border border-slate-200/80 dark:border-white/10 flex items-center gap-1.5 shadow-xs">
                     <span className="w-2 h-2 rounded-full bg-indigo-500 animate-bounce [animation-delay:-0.2s]" />
@@ -359,10 +459,8 @@ export function FloatingAiBuddy() {
               )}
             </div>
 
-            {/* Bottom Pinned Mode Switcher + Composer */}
             <div className="relative z-10 shrink-0 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/10 px-3 sm:px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">
               <div className="max-w-2xl mx-auto space-y-2.5">
-                {/* Compact Mode Pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
                   {(
                     [
@@ -389,7 +487,6 @@ export function FloatingAiBuddy() {
                   })}
                 </div>
 
-                {/* Input Bar */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
