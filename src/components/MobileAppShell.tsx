@@ -69,7 +69,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const activeRole: "FACULTY" | "STUDENT" = isTeacherRoute ? "FACULTY" : "STUDENT";
   const showAppChrome = isMobileView && (isTeacherRoute || isStudentRoute);
 
-  // 1. Initialize & Apply Universal Theme Engine ("dark" | "light")
+  // 1. Initialize & Apply Unified Theme Engine ("dark" | "light")
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!isTeacherRoute && !isStudentRoute) {
@@ -77,53 +77,48 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       document.documentElement.classList.remove("dark");
       return;
     }
-    const savedTheme = localStorage.getItem("gc_theme_mode") as "dark" | "light" | null;
-    const defaultTheme = savedTheme || (isTeacherRoute ? "light" : "dark");
-    setThemeMode(defaultTheme);
-    document.documentElement.setAttribute("data-gc-theme", defaultTheme);
-    if (defaultTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+
+    const savedTheme = (localStorage.getItem("gc_theme_mode") ||
+      localStorage.getItem("gurucool-theme")) as "dark" | "light" | null;
+    const activeTheme: "dark" | "light" =
+      savedTheme === "dark" || savedTheme === "light" ? savedTheme : "light";
+
+    setThemeMode(activeTheme);
+    document.documentElement.setAttribute("data-gc-theme", activeTheme);
+    document.documentElement.classList.toggle("dark", activeTheme === "dark");
+
+    const onExternalThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      const next = typeof detail === "string" ? detail : detail?.theme;
+      if (next === "dark" || next === "light") {
+        setThemeMode(next);
+        document.documentElement.setAttribute("data-gc-theme", next);
+        document.documentElement.classList.toggle("dark", next === "dark");
+      }
+    };
+
+    window.addEventListener("gc-toggle-theme", onExternalThemeChange);
+    window.addEventListener("gurucool-theme-change", onExternalThemeChange);
+    return () => {
+      window.removeEventListener("gc-toggle-theme", onExternalThemeChange);
+      window.removeEventListener("gurucool-theme-change", onExternalThemeChange);
+    };
   }, [isTeacherRoute, isStudentRoute, pathname]);
 
   const applyThemeMode = (nextTheme: "dark" | "light") => {
     setThemeMode(nextTheme);
     try {
       localStorage.setItem("gc_theme_mode", nextTheme);
+      localStorage.setItem("gurucool-theme", nextTheme);
     } catch {}
 
     if (typeof document !== "undefined") {
       document.documentElement.setAttribute("data-gc-theme", nextTheme);
-      if (nextTheme === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
-
-      // Also click the hidden desktop Light/Dark toggle button if present so React layout state stays synced
-      const buttons = Array.from(document.querySelectorAll("button"));
-      const desktopToggle = buttons.find(btn => {
-        const txt = (btn.textContent || "").trim();
-        return txt === "Light" || txt === "Dark";
-      });
-      if (desktopToggle) {
-        const btnText = (desktopToggle.textContent || "").trim().toLowerCase();
-        // In dashboard layout, button label shows current or target mode; click it to sync
-        if (
-          (nextTheme === "light" && btnText === "light") ||
-          (nextTheme === "dark" && btnText === "dark") ||
-          btnText === "light" ||
-          btnText === "dark"
-        ) {
-          try {
-            desktopToggle.click();
-          } catch {}
-        }
-      }
+      document.documentElement.classList.toggle("dark", nextTheme === "dark");
     }
+
     window.dispatchEvent(new CustomEvent("gc-toggle-theme", { detail: { theme: nextTheme } }));
+    window.dispatchEvent(new CustomEvent("gurucool-theme-change", { detail: nextTheme }));
   };
 
   const handleToggleTheme = () => {
