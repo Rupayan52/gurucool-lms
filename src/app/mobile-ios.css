@@ -196,3 +196,43 @@ button:active, a:active, [role="button"]:active {
   background-image: radial-gradient(rgba(20, 21, 24, 0.055) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+
+/* ==========================================================================
+   GURUCOOL 2.0 PRECISION NATIVE BOTTOM TAB BAR POLISH
+   ========================================================================== */
+.gc-ios-tab-item {
+  position: relative;
+}
+
+.gc-ios-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.gc-ios-tab-item.active .gc-ios-tab-icon {
+  transform: translateY(-1px);
+  color: #4F46E5;
+}
+
+html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-icon,
+html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-label {
+  color: #818CF8;
+}
+
+.gc-ios-tab-item.active .gc-ios-tab-indicator {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 28px !important;
+  height: 2.5px !important;
+  border-radius: 0 0 999px 999px !important;
+  background: #4F46E5 !important;
+}
+
+html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-indicator {
+  background: #818CF8 !important;
+}

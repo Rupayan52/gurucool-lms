@@ -1,13 +1,17 @@
 "use client";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { GoalStreakStrip } from "@/components/GoalStreakStrip";
+import { AiDoubtTriageWidget } from "@/components/AiDoubtTriageWidget";
 
-export default function StudentAIInsightsAndMastery() {
+type InsightTab = "OVERVIEW" | "FACULTY" | "BATCH" | "PLAN";
+
+export default function StudentStudyHomePage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [activeSection, setActiveSection] = useState<
-    "DIAGNOSTICS" | "FACULTY_ADVISOR" | "COHORT_CLUSTERS" | "STRATEGIES"
-  >("DIAGNOSTICS");
+  const [activeTab, setActiveTab] = useState<InsightTab>("OVERVIEW");
+  const [showMoreTools, setShowMoreTools] = useState(false);
 
   useEffect(() => {
     fetchMLInsights();
@@ -29,11 +33,15 @@ export default function StudentAIInsightsAndMastery() {
 
   if (loading) {
     return (
-      <div className="flex flex-col justify-center items-center h-full min-h-[500px] gap-3">
-        <div className="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
-        <p className="text-xs font-bold uppercase tracking-widest text-indigo-400">
-          Running Bayesian Knowledge Tracing (BKT), IRT θ & Ebbinghaus Retention Models...
-        </p>
+      <div className="p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto space-y-5">
+        <div className="h-11 w-full rounded-2xl gc-skeleton" />
+        <div className="grid grid-cols-3 gap-3">
+          <div className="h-24 rounded-2xl gc-skeleton" />
+          <div className="h-24 rounded-2xl gc-skeleton" />
+          <div className="h-24 rounded-2xl gc-skeleton" />
+        </div>
+        <div className="h-52 w-full rounded-3xl gc-skeleton" />
+        <div className="h-44 w-full rounded-3xl gc-skeleton" />
       </div>
     );
   }
@@ -42,208 +50,210 @@ export default function StudentAIInsightsAndMastery() {
   const studentVec = ml?.studentVector;
   const primaryFocus = ml?.primaryFocusSubject;
 
+  const computedXp =
+    (data?.quizzesCompleted || 0) * 50 +
+    (data?.assignmentsSubmitted || 0) * 40 +
+    (data?.liveClassTelemetry?.attendedClasses || 0) * 30 +
+    (studentVec?.compositeIndex || 0) * 2;
+
+  const masteryPct = studentVec?.bktMasteryPct ?? 45;
+
   return (
-    <div className="p-6 lg:p-10 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
-      {/* TOP COMMAND HEADER */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-500 text-white flex items-center justify-center font-black text-sm shadow-lg shadow-indigo-500/30">
-            AI
+    <div className="p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto pb-28 space-y-6 animate-in fade-in duration-300">
+      {/* 1. HABIT-FORMING UTILITY BAR (GOAL SELECTOR + STREAK + MASTERY XP) */}
+      <GoalStreakStrip role="STUDENT" xp={computedXp} />
+
+      {/* 2. QUICK ACCESS 3-TILE GRID (ZERO ADS, PURE DAILY ACTION) */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <Link
+          href="/dashboard/player"
+          className="group rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 bg-indigo-600 text-white shadow-[0_10px_24px_rgba(79,70,229,0.25)] hover:bg-indigo-500 transition-all active:scale-[0.98] flex flex-col justify-between gap-3"
+        >
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/15 flex items-center justify-center">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+              <rect x="2.5" y="5.5" width="13.5" height="13" rx="3" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16 10l5.2-3.1A.8.8 0 0122.4 7.6v8.8a.8.8 0 01-1.2.7L16 14v-4z" />
+            </svg>
           </div>
           <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-black text-white tracking-tight">
-                AI Insights & Mastery Engine
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[10px] font-black uppercase tracking-wider">
-                BKT + IRT θ + Ebbinghaus Decay
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
-                🛡️ OWASP Protected
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Bayesian Knowledge Tracing mastery probabilities, Ebbinghaus memory retention curves, faculty escalation triggers, and cohort clustering
+            <p className="text-xs sm:text-sm font-extrabold leading-tight">Live Class</p>
+            <p className="text-[10px] sm:text-xs text-indigo-100 mt-0.5">
+              {data?.liveClassTelemetry?.attendedClasses || 0}/{data?.liveClassTelemetry?.totalAssignedClasses || 0} joined
             </p>
           </div>
-        </div>
+        </Link>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <Link
-            href="/dashboard/curriculum"
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/20 transition-all"
-          >
-            Curriculum, Quizzes & Assignments →
-          </Link>
-          <Link
-            href="/dashboard/player"
-            className="px-4 py-2.5 rounded-xl bg-[#1C1C24] hover:bg-[#252530] text-slate-200 border border-white/10 font-bold text-xs"
-          >
-            Live Learning Player ({data?.liveClassTelemetry?.attendedClasses || 0}/
-            {data?.liveClassTelemetry?.totalAssignedClasses || 0})
-          </Link>
-          <Link
-            href="/dashboard/doubts"
-            className="px-4 py-2.5 rounded-xl bg-[#1C1C24] hover:bg-[#252530] text-slate-200 border border-white/10 font-bold text-xs"
-          >
-            Doubt Hub ({data?.openDoubtsCount || 0} Open)
-          </Link>
-        </div>
+        <Link
+          href="/dashboard/curriculum"
+          className="group rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 hover:border-indigo-400 shadow-xs transition-all active:scale-[0.98] flex flex-col justify-between gap-3"
+        >
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6.5A2.5 2.5 0 016.5 4H20v16H6.5A2.5 2.5 0 014 17.5v-11z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 4v16" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
+              Courses
+            </p>
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Notes &amp; Quizzes
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          href="/dashboard/doubts"
+          className="group rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 hover:border-emerald-400 shadow-xs transition-all active:scale-[0.98] flex flex-col justify-between gap-3"
+        >
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6.5 6.5 0 00-4 11.6c.7.55 1 1.2 1 2.15V17h6v-.25c0-.95.3-1.6 1-2.15A6.5 6.5 0 0012 3z" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
+              Doubt Desk
+            </p>
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {data?.openDoubtsCount || 0} open
+            </p>
+          </div>
+        </Link>
       </div>
 
-      {/* ================================================================= */}
-      {/* TOP ML TELEMETRY BANNER: BKT + IRT CLUSTER & PRIORITY REGRESSOR   */}
-      {/* ================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Student Learning Speed & Psychometric Vector Card */}
-        <div className="lg:col-span-7 bg-gradient-to-br from-[#1E1B3A] via-[#171722] to-[#14141D] rounded-3xl border border-indigo-500/30 p-7 flex flex-col justify-between shadow-xl">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
+      {/* 3. STUDY READINESS & TODAY'S FOCUS ROW (PLAIN ENGLISH + REAL AI TELEMETRY) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Readiness Snapshot Card */}
+        <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 shadow-[0_6px_28px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-5">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
-                Psychometric Learning-Speed Classification
-              </p>
-              <h2 className="text-2xl font-black text-white mt-1">
-                {studentVec?.clusterLabel || "Calibrating Profile"}
-              </h2>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                Your Study Readiness
+              </span>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+                {studentVec?.clusterLabel || "Building Your Study Profile"}
+              </h1>
             </div>
+
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-black">
-                IRT Ability θ: {studentVec?.irtTheta >= 0 ? `+${studentVec?.irtTheta}` : studentVec?.irtTheta}
+              <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
+                Top {100 - (ml?.percentile || 100) + 1}% Batch
               </span>
-              <span className="px-3 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-black">
-                Composite: {studentVec?.compositeIndex || 0}/100
-              </span>
-              <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-black">
-                Top {100 - (ml?.percentile || 100) + 1}% Cohort
+              <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold">
+                Score {studentVec?.compositeIndex || 0}/100
               </span>
             </div>
           </div>
 
-          {/* 4D Feature Vector Bars */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 my-6">
-            <div className="bg-black/30 rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-bold uppercase text-slate-400">BKT Mastery P(Lt)</p>
-              <p className="text-2xl font-black text-emerald-400 mt-1">
-                {studentVec?.bktMasteryPct || 45}%
-              </p>
-              <div className="w-full h-1.5 bg-white/10 rounded-full mt-2 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-400 rounded-full"
-                  style={{ width: `${studentVec?.bktMasteryPct || 45}%` }}
-                />
+          {/* 4 Clean Progress Metric Tiles */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              {
+                label: "Concept Mastery",
+                val: `${masteryPct}%`,
+                pct: masteryPct,
+                bar: "bg-emerald-500",
+                text: "text-emerald-600 dark:text-emerald-400",
+              },
+              {
+                label: "Quiz Accuracy",
+                val: studentVec?.totalActivities > 0 ? `${studentVec.accuracy}%` : "—",
+                pct: studentVec?.accuracy || 0,
+                bar: "bg-sky-500",
+                text: "text-sky-600 dark:text-sky-400",
+              },
+              {
+                label: "Completion",
+                val: `${studentVec?.completionRate || 0}%`,
+                pct: studentVec?.completionRate || 0,
+                bar: "bg-indigo-500",
+                text: "text-indigo-600 dark:text-indigo-400",
+              },
+              {
+                label: "Study Pace",
+                val: studentVec?.totalActivities > 0 ? `${studentVec.velocityScore}%` : "—",
+                pct: studentVec?.velocityScore || 0,
+                bar: "bg-amber-500",
+                text: "text-amber-600 dark:text-amber-400",
+              },
+            ].map((m) => (
+              <div
+                key={m.label}
+                className="rounded-2xl p-3.5 bg-slate-50 dark:bg-black/25 border border-slate-100 dark:border-white/5"
+              >
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {m.label}
+                </p>
+                <p className={`text-xl font-extrabold mt-1 ${m.text}`}>{m.val}</p>
+                <div className="w-full h-1.5 bg-slate-200 dark:bg-white/10 rounded-full mt-2 overflow-hidden">
+                  <div className={`h-full rounded-full ${m.bar}`} style={{ width: `${Math.min(100, m.pct)}%` }} />
+                </div>
               </div>
-            </div>
-
-            <div className="bg-black/30 rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Raw Accuracy</p>
-              <p className="text-2xl font-black text-cyan-400 mt-1">
-                {studentVec?.totalActivities > 0 ? `${studentVec.accuracy}%` : "N/A"}
-              </p>
-              <div className="w-full h-1.5 bg-white/10 rounded-full mt-2 overflow-hidden">
-                <div
-                  className="h-full bg-cyan-400 rounded-full"
-                  style={{ width: `${studentVec?.accuracy || 0}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="bg-black/30 rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Completion Rate</p>
-              <p className="text-2xl font-black text-indigo-400 mt-1">
-                {studentVec?.completionRate || 0}%
-              </p>
-              <div className="w-full h-1.5 bg-white/10 rounded-full mt-2 overflow-hidden">
-                <div
-                  className="h-full bg-indigo-400 rounded-full"
-                  style={{ width: `${studentVec?.completionRate || 0}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="bg-black/30 rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Learning Velocity</p>
-              <p className="text-2xl font-black text-amber-400 mt-1">
-                {studentVec?.totalActivities > 0 ? `${studentVec.velocityScore}%` : "N/A"}
-              </p>
-              <div className="w-full h-1.5 bg-white/10 rounded-full mt-2 overflow-hidden">
-                <div
-                  className="h-full bg-amber-400 rounded-full"
-                  style={{ width: `${studentVec?.velocityScore || 0}%` }}
-                />
-              </div>
-            </div>
+            ))}
           </div>
 
-          <div className="flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1 text-xs text-slate-500 dark:text-slate-400">
             <span>
-              Trained on <strong>{data?.quizzesCompleted || 0}/{data?.totalQuizzes || 0}</strong> Quizzes,{" "}
-              <strong>{data?.assignmentsSubmitted || 0}/{data?.totalAssignments || 0}</strong> Assignments &{" "}
-              <strong>{data?.liveClassTelemetry?.attendedClasses || 0}</strong> Live Classes
+              Based on <strong className="text-slate-800 dark:text-slate-200">{data?.quizzesCompleted || 0}/{data?.totalQuizzes || 0}</strong> quizzes &amp;{" "}
+              <strong className="text-slate-800 dark:text-slate-200">{data?.assignmentsSubmitted || 0}/{data?.totalAssignments || 0}</strong> assignments
             </span>
             <button
+              type="button"
               onClick={fetchMLInsights}
-              className="text-indigo-400 hover:text-indigo-300 font-bold underline"
+              className="text-indigo-600 dark:text-indigo-400 hover:underline font-bold"
             >
-              Re-compute BKT & IRT Model ↻
+              Refresh insights ↻
             </button>
           </div>
         </div>
 
-        {/* Primary Subject Focus Recommendation Card */}
-        <div className="lg:col-span-5 bg-[#1C1C24] rounded-3xl border border-white/10 p-7 flex flex-col justify-between shadow-xl">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                Priority Subject Focus Regressor
+        {/* Today's Priority Focus Subject */}
+        <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 shadow-[0_6px_28px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                Recommended Focus Today
               </span>
               {primaryFocus && (
-                <span
-                  className={`px-3 py-1 rounded-full text-[10px] font-black uppercase ${
-                    primaryFocus.focusPriorityScore >= 50
-                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                      : primaryFocus.focusPriorityScore > 0
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                      : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                  }`}
-                >
-                  Focus Index: {primaryFocus.focusPriorityScore}/100
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                  {primaryFocus.recommendedDailyHours} hrs/day
                 </span>
               )}
             </div>
 
             {!primaryFocus ? (
-              <div className="py-6">
-                <h3 className="text-lg font-black text-white">No Enrolled Subjects Yet</h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  Enroll in a course from the Course Catalog to activate subject-level BKT & IRT ranking.
+              <div className="py-3">
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  Pick your first subject
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Enroll in a course to unlock personalized daily revision targets and live teacher tracking.
                 </p>
               </div>
             ) : (
               <>
-                <h3 className="text-2xl font-black text-white capitalize">
-                  {primaryFocus.focusPriorityScore > 0
-                    ? `Focus More On: ${primaryFocus.subjectName}`
-                    : `Strongest Mastery: ${primaryFocus.subjectName}`}
-                </h3>
-                <p className="text-xs font-bold text-slate-400 mt-0.5">
-                  Prof. {primaryFocus.teacherName} • BKT Mastery: {primaryFocus.bktMasteryPct}% • Allocate{" "}
-                  <span className="text-indigo-400">{primaryFocus.recommendedDailyHours} hrs/day</span>
-                </p>
-
-                <div className="mt-4 p-4 rounded-2xl bg-[#13131A] border border-white/5 space-y-2">
-                  <p className="text-[10px] font-black uppercase text-slate-400">
-                    Psychometric & Retention Telemetry
+                <div>
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white capitalize">
+                    {primaryFocus.subjectName}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Prof. {primaryFocus.teacherName} • Mastery {primaryFocus.bktMasteryPct}%
                   </p>
-                  {primaryFocus.focusReasons.length > 0 ? (
-                    <ul className="text-xs text-slate-200 space-y-1 list-disc list-inside">
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-100 dark:border-white/5 space-y-1.5">
+                  {primaryFocus.focusReasons?.length > 0 ? (
+                    <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-1 list-disc list-inside">
                       {primaryFocus.focusReasons.map((r: string, i: number) => (
                         <li key={i}>{r}</li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-emerald-400 font-semibold">
-                      100% of published assessments completed! Predicted next quiz score:{" "}
-                      {primaryFocus.predictedNextScorePct}%.
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      All published tasks complete! Predicted next quiz score: {primaryFocus.predictedNextScorePct}%.
                     </p>
                   )}
                 </div>
@@ -251,372 +261,379 @@ export default function StudentAIInsightsAndMastery() {
             )}
           </div>
 
-          <div className="pt-4 flex gap-3">
+          <div className="flex gap-2.5 pt-1">
             <Link
               href="/dashboard/curriculum"
-              className="flex-1 text-center py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
+              className="flex-1 text-center py-3 rounded-2xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs transition-colors"
             >
-              Open Subject Coursework
+              Open Coursework
             </Link>
             <Link
-              href="/dashboard/doubts"
-              className="flex-1 text-center py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs"
+              href="/dashboard/forum"
+              className="flex-1 text-center py-3 rounded-2xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-800 dark:text-white font-bold text-xs transition-colors"
             >
-              Ask Faculty a Doubt
+              Ask Mentor
             </Link>
           </div>
         </div>
       </div>
 
-      {/* ================================================================= */}
-      {/* INTERACTIVE ML NAVIGATION TABS                                    */}
-      {/* ================================================================= */}
-      <div className="flex items-center gap-2 flex-wrap bg-[#1C1C24] p-2 rounded-2xl border border-white/10">
-        {[
-          { id: "DIAGNOSTICS", label: "1. BKT Mastery, Retention & Strengths/Weaknesses" },
-          { id: "FACULTY_ADVISOR", label: "2. When to Approach Faculty (Topic Triggers)" },
-          {
-            id: "COHORT_CLUSTERS",
-            label: `3. Cohort Learning-Speed Segregation (${ml?.cohortSegregation?.totalStudentsAnalyzed || 0} Students)`
-          },
-          { id: "STRATEGIES", label: "4. Personalized Study Strategies & Daily Allocation" }
-        ].map((tab: any) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveSection(tab.id)}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-              activeSection === tab.id
-                ? "bg-indigo-600 text-white shadow-md"
-                : "text-slate-400 hover:text-white hover:bg-white/5"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ================================================================= */}
-      {/* TAB 1: STRENGTHS, WEAKNESSES & BKT/RETENTION MATRIX               */}
-      {/* ================================================================= */}
-      {activeSection === "DIAGNOSTICS" && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Verified Strengths */}
-            <div className="bg-[#1C1C24] rounded-3xl border border-emerald-500/20 p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                    Positive Signal Extraction
-                  </span>
-                  <h3 className="text-lg font-black text-white">Verified Academic Strengths</h3>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-black">
-                  {ml?.strengths?.length || 0} Detected
-                </span>
-              </div>
-
-              {!ml?.strengths || ml.strengths.length === 0 ? (
-                <p className="text-xs text-slate-400 py-6">
-                  Complete a quiz or graded assignment in your enrolled subjects to populate verified question-level strengths.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {ml.strengths.map((st: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-2xl bg-[#13131A] border border-emerald-500/20 flex items-start justify-between gap-3"
-                    >
-                      <div>
-                        <span className="text-[10px] font-black uppercase text-emerald-400">
-                          {st.subjectName}
-                        </span>
-                        <p className="text-xs text-slate-200 mt-1">{st.detail}</p>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0">
-                        {st.metric}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Pinpointed Weaknesses & Knowledge Gaps */}
-            <div className="bg-[#1C1C24] rounded-3xl border border-rose-500/20 p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-rose-400">
-                    Deficit & Bottleneck Detection
-                  </span>
-                  <h3 className="text-lg font-black text-white">
-                    Pinpointed Weaknesses & Pending Gaps
-                  </h3>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 text-xs font-black">
-                  {ml?.weaknesses?.length || 0} Detected
-                </span>
-              </div>
-
-              {!ml?.weaknesses || ml.weaknesses.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center">
-                  <p className="text-sm font-black text-emerald-400">
-                    Zero Missed Questions or Overdue Gaps Detected!
-                  </p>
-                  <p className="text-xs text-slate-300 mt-1">
-                    You have answered 100% of attempted questions accurately with no unsubmitted coursework bottlenecks.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {ml.weaknesses.map((wk: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-2xl bg-[#13131A] border border-rose-500/20 flex items-start justify-between gap-3"
-                    >
-                      <div>
-                        <span className="text-[10px] font-black uppercase text-rose-400">
-                          {wk.subjectName}
-                        </span>
-                        <p className="text-xs text-slate-200 mt-1">{wk.detail}</p>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-black shrink-0">
-                        {wk.metric}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Per-Subject BKT, IRT & Retention Matrix */}
-          <div className="bg-[#1C1C24] rounded-3xl border border-white/10 p-6 space-y-4">
-            <h3 className="text-lg font-black text-white">
-              Subject-Wise BKT Mastery, Ebbinghaus Retention & Study Allocation
-            </h3>
-            {!ml?.subjectDiagnostics || ml.subjectDiagnostics.length === 0 ? (
-              <p className="text-xs text-slate-400">No subjects enrolled.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/10 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                      <th className="py-3 px-4">Subject & Faculty</th>
-                      <th className="py-3 px-4">BKT Mastery P(Lt)</th>
-                      <th className="py-3 px-4">Next-Test Forecast</th>
-                      <th className="py-3 px-4">Memory Retention</th>
-                      <th className="py-3 px-4">Recommended Study</th>
-                      <th className="py-3 px-4">Focus Priority</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5 text-xs">
-                    {ml.subjectDiagnostics.map((sd: any) => (
-                      <tr key={sd.subjectId} className="hover:bg-white/5">
-                        <td className="py-3.5 px-4 font-bold text-white">
-                          {sd.subjectName}
-                          <span className="block text-[10px] font-normal text-slate-400">
-                            Prof. {sd.teacherName} • IRT θ = {sd.irtTheta}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 font-black text-emerald-400">
-                          {sd.bktMasteryPct}%
-                        </td>
-                        <td className="py-3.5 px-4 font-bold text-indigo-300">
-                          {sd.predictedNextScorePct}%
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-300">
-                          {sd.retentionPct > 0 ? `${sd.retentionPct}%` : "Baseline"}
-                          <span className="block text-[10px] text-slate-400">
-                            {sd.optimalReviewWindow}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 font-bold text-amber-300">
-                          {sd.recommendedDailyHours} hrs/day
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`px-3 py-1 rounded-full text-[10px] font-black ${
-                              sd.focusPriorityScore >= 50
-                                ? "bg-rose-500/20 text-rose-300"
-                                : sd.focusPriorityScore > 0
-                                ? "bg-amber-500/20 text-amber-300"
-                                : "bg-emerald-500/20 text-emerald-300"
-                            }`}
-                          >
-                            {sd.focusPriorityScore}/100
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+      {/* 4. PW-STYLE CLEAN "EXPLORE" ACTION LIST (ZERO AD CLUTTER) */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+            Explore Your Workspace
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Jump straight into study material, live classes, and personal mentorship
+          </p>
         </div>
-      )}
 
-      {/* ================================================================= */}
-      {/* TAB 2: WHEN TO APPROACH FACULTY WITH A SPECIFIC TOPIC             */}
-      {/* ================================================================= */}
-      {activeSection === "FACULTY_ADVISOR" && (
-        <div className="space-y-6">
-          <div className="bg-[#1C1C24] rounded-3xl border border-white/10 p-6 space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {[
+            {
+              href: "/dashboard/curriculum",
+              title: "Library & Study Notes",
+              subtitle: "Access chapter modules, PDFs, quizzes & assignments",
+              badgeBg: "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300",
+              icon: (
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6.5A2.5 2.5 0 016.5 4H20v16H6.5A2.5 2.5 0 014 17.5v-11zM8 4v16" />
+                </svg>
+              ),
+            },
+            {
+              href: "/dashboard/forum",
+              title: "Course Hubs & 1-on-1 Mentorship",
+              subtitle: "Direct batch channels and private teacher guidance",
+              badgeBg: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300",
+              icon: (
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 11.5c0 4.14-3.58 7.5-8 7.5a8.4 8.4 0 01-3.32-.67L4 19.5l1.2-3.55A7.18 7.18 0 014 11.5C4 7.36 7.58 4 12 4s8 3.36 8 7.5z" />
+                </svg>
+              ),
+            },
+            {
+              href: "/dashboard/doubts",
+              title: "Doubt Resolution Center",
+              subtitle: "Track your questions and verified faculty answers",
+              badgeBg: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
+              icon: (
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6.5 6.5 0 00-4 11.6c.7.55 1 1.2 1 2.15V17h6v-.25c0-.95.3-1.6 1-2.15A6.5 6.5 0 0012 3z" />
+                </svg>
+              ),
+            },
+            {
+              href: "/dashboard/catalog",
+              title: "Browse Subjects & Batches",
+              subtitle: "Discover and enroll in new GuruCool courses",
+              badgeBg: "bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300",
+              icon: (
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
+                  <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+                  <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+                  <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+                  <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+                </svg>
+              ),
+            },
+          ]
+            .slice(0, showMoreTools ? 4 : 3)
+            .map((row) => (
+              <Link
+                key={row.href}
+                href={row.href}
+                className="flex items-center justify-between gap-3.5 p-4 rounded-2xl bg-white dark:bg-[#161925] border border-slate-200/80 dark:border-white/10 hover:border-indigo-400 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${row.badgeBg}`}>
+                    {row.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                      {row.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {row.subtitle}
+                    </p>
+                  </div>
+                </div>
+                <svg
+                  className="w-4 h-4 text-slate-400 flex-shrink-0"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 3.5L10.5 8L6 12.5" />
+                </svg>
+              </Link>
+            ))}
+        </div>
+
+        <div className="text-center pt-1">
+          <button
+            type="button"
+            onClick={() => setShowMoreTools((v) => !v)}
+            className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 inline-flex items-center gap-1 px-3 py-1"
+          >
+            <span>{showMoreTools ? "Show Less" : "Explore More"}</span>
+            <span>{showMoreTools ? "▴" : "▾"}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 5. DEEP AI PERFORMANCE INSIGHTS (CLEAN UNDERLINE SUB-TABS) */}
+      <section className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 shadow-[0_6px_28px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-5 pt-5 border-b border-slate-200/80 dark:border-white/10">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
-                Automated Intervention Classifier
-              </span>
-              <h3 className="text-xl font-black text-white mt-1">
-                When & Why to Approach Your Faculty Mentors
-              </h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Calculated from your BKT posterior mastery, missed quiz questions, and unsubmitted assignments.
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                Smart Performance Breakdown
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Strengths, revision timing, and faculty check-in recommendations
               </p>
             </div>
+          </div>
 
-            {!ml?.subjectDiagnostics || ml.subjectDiagnostics.length === 0 ? (
-              <p className="text-xs text-slate-400">Enroll in a subject to receive faculty approach advisories.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {ml.subjectDiagnostics.map((sd: any) => {
+          <div className="flex items-center gap-5 overflow-x-auto hide-scrollbar">
+            {(
+              [
+                { id: "OVERVIEW", label: "Strengths & Subjects" },
+                { id: "FACULTY", label: "Faculty Advisor" },
+                { id: "BATCH", label: "Batch Standing" },
+                { id: "PLAN", label: "Daily Study Plan" },
+              ] as const
+            ).map((t) => {
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`pb-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
+                    active
+                      ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                      : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          {/* TAB 1: STRENGTHS, GAPS & SUBJECT MATRIX */}
+          {activeTab === "OVERVIEW" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-emerald-900 dark:text-emerald-300">
+                      Strong Areas
+                    </h3>
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      {ml?.strengths?.length || 0} topics
+                    </span>
+                  </div>
+                  {!ml?.strengths?.length ? (
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Complete a quiz or assignment to highlight your strongest chapters.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {ml.strengths.map((st: any, idx: number) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-white dark:bg-black/25 border border-emerald-100 dark:border-white/5 flex items-start justify-between gap-2"
+                        >
+                          <div>
+                            <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400">
+                              {st.subjectName}
+                            </span>
+                            <p className="text-xs text-slate-700 dark:text-slate-200 mt-0.5">{st.detail}</p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                            {st.metric}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-2xl bg-rose-50/50 dark:bg-rose-500/10 border border-rose-200/70 dark:border-rose-500/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-rose-900 dark:text-rose-300">
+                      Needs Quick Revision
+                    </h3>
+                    <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                      {ml?.weaknesses?.length || 0} items
+                    </span>
+                  </div>
+                  {!ml?.weaknesses?.length ? (
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      No missed questions or pending gaps right now—great consistency!
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {ml.weaknesses.map((wk: any, idx: number) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-white dark:bg-black/25 border border-rose-100 dark:border-white/5 flex items-start justify-between gap-2"
+                        >
+                          <div>
+                            <span className="text-[10px] font-extrabold uppercase text-rose-600 dark:text-rose-400">
+                              {wk.subjectName}
+                            </span>
+                            <p className="text-xs text-slate-700 dark:text-slate-200 mt-0.5">{wk.detail}</p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 text-[10px] font-bold shrink-0">
+                            {wk.metric}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Subject Breakdown */}
+              {ml?.subjectDiagnostics?.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-white/10 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                        <th className="py-2.5 px-3">Subject</th>
+                        <th className="py-2.5 px-3">Mastery</th>
+                        <th className="py-2.5 px-3">Forecast</th>
+                        <th className="py-2.5 px-3">Review Window</th>
+                        <th className="py-2.5 px-3">Daily Goal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-xs">
+                      {ml.subjectDiagnostics.map((sd: any) => (
+                        <tr key={sd.subjectId}>
+                          <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
+                            {sd.subjectName}
+                            <span className="block text-[10px] font-normal text-slate-500">
+                              Prof. {sd.teacherName}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 font-extrabold text-emerald-600 dark:text-emerald-400">
+                            {sd.bktMasteryPct}%
+                          </td>
+                          <td className="py-3 px-3 font-bold text-indigo-600 dark:text-indigo-300">
+                            {sd.predictedNextScorePct}%
+                          </td>
+                          <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                            {sd.optimalReviewWindow}
+                          </td>
+                          <td className="py-3 px-3 font-bold text-amber-600 dark:text-amber-300">
+                            {sd.recommendedDailyHours} hrs/day
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: FACULTY MENTOR ADVISOR */}
+          {activeTab === "FACULTY" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {!ml?.subjectDiagnostics?.length ? (
+                <p className="text-xs text-slate-500">Enroll in a subject to see mentor check-in recommendations.</p>
+              ) : (
+                ml.subjectDiagnostics.map((sd: any) => {
                   const trig = sd.facultyTrigger;
-                  const badgeStyle =
-                    trig.urgency === "IMMEDIATE"
-                      ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
-                      : trig.urgency === "RECOMMENDED"
-                      ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                      : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
-
                   return (
                     <div
                       key={sd.subjectId}
-                      className="p-6 rounded-2xl bg-[#13131A] border border-white/10 flex flex-col justify-between space-y-4"
+                      className="p-5 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-200/70 dark:border-white/10 flex flex-col justify-between gap-4"
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-black uppercase text-indigo-400">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
                             {sd.subjectName} • Prof. {trig.teacherName}
                           </span>
-                          <span className={`px-3 py-1 rounded-full border text-[10px] font-black uppercase ${badgeStyle}`}>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
                             {trig.urgency}
                           </span>
                         </div>
-
-                        <div>
-                          <p className="text-[10px] font-bold uppercase text-slate-500">
-                            Recommended Topic to Discuss
-                          </p>
-                          <h4 className="text-base font-black text-white mt-0.5">
-                            {trig.topicToDiscuss}
-                          </h4>
-                        </div>
-
-                        <div>
-                          <p className="text-[10px] font-bold uppercase text-slate-500">
-                            Optimal Timing
-                          </p>
-                          <p className="text-xs font-bold text-amber-300 mt-0.5">
-                            {trig.whenToApproach}
-                          </p>
-                        </div>
-
-                        <p className="text-xs text-slate-300 leading-relaxed">
+                        <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          {trig.topicToDiscuss}
+                        </h4>
+                        <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">
+                          Best time: {trig.whenToApproach}
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                           {trig.actionReason}
                         </p>
                       </div>
-
-                      <div className="pt-3 border-t border-white/10 flex gap-3">
+                      <div className="flex gap-2">
                         <Link
                           href="/dashboard/doubts"
-                          className="flex-1 text-center py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
+                          className="flex-1 text-center py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs"
                         >
-                          Post Topic Doubt
+                          Post Doubt
                         </Link>
                         <Link
                           href="/dashboard/forum"
-                          className="flex-1 text-center py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs"
+                          className="flex-1 text-center py-2.5 rounded-xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white font-bold text-xs"
                         >
-                          Request 1-on-1 Meet
+                          1-on-1 Meet
                         </Link>
                       </div>
                     </div>
                   );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 3: COHORT LEARNING-SPEED SEGREGATION                          */}
-      {/* ================================================================= */}
-      {activeSection === "COHORT_CLUSTERS" && (
-        <div className="space-y-6">
-          <div className="bg-[#1C1C24] rounded-3xl border border-white/10 p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
-                  Unsupervised Multi-Student Clustering
-                </span>
-                <h3 className="text-xl font-black text-white mt-1">
-                  Cohort Learning-Speed Segregation ({ml?.cohortSegregation?.totalStudentsAnalyzed || 0} Students)
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Segregates all students in PostgreSQL into learning velocity and BKT mastery tiers.
-                </p>
-              </div>
+                })
+              )}
             </div>
+          )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* TAB 3: BATCH STANDING */}
+          {activeTab === "BATCH" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {ml?.cohortSegregation?.tiers?.map((tier: any) => (
                 <div
                   key={tier.id}
-                  className="p-5 rounded-2xl bg-[#13131A] border border-white/10 space-y-4"
+                  className="p-4 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-200/70 dark:border-white/10 space-y-3"
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h4 className="text-base font-black text-white">{tier.label}</h4>
-                      <p className="text-xs text-slate-400 mt-1">{tier.description}</p>
+                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {tier.label}
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {tier.description}
+                      </p>
                     </div>
-                    <span className="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-black shrink-0">
-                      {tier.students.length} Student(s)
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold shrink-0">
+                      {tier.students?.length || 0}
                     </span>
                   </div>
-
-                  {tier.students.length === 0 ? (
-                    <p className="text-[11px] text-slate-500 italic">
-                      No students currently mapped to this centroid.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
+                  {tier.students?.length > 0 && (
+                    <div className="space-y-1.5">
                       {tier.students.map((st: any) => {
                         const isMe = st.studentId === studentVec?.studentId;
                         return (
                           <div
                             key={st.studentId}
-                            className={`flex items-center justify-between p-3 rounded-xl border ${
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs ${
                               isMe
-                                ? "bg-indigo-600/20 border-indigo-500/50"
-                                : "bg-white/5 border-white/5"
+                                ? "bg-indigo-600 text-white font-bold"
+                                : "bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200"
                             }`}
                           >
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-full bg-indigo-500/30 text-indigo-300 flex items-center justify-center font-black text-xs">
-                                {st.studentName?.charAt(0)}
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-white">
-                                  {st.studentName} {isMe && <span className="text-indigo-400">(You)</span>}
-                                </p>
-                                <p className="text-[10px] text-slate-400">
-                                  BKT: {st.bktMasteryPct}% • IRT θ: {st.irtTheta} • Velocity: {st.velocityScore}%
-                                </p>
-                              </div>
-                            </div>
-                            <span className="text-xs font-black text-emerald-400">
-                              Index {st.compositeIndex}
-                            </span>
+                            <span>{st.studentName} {isMe ? "(You)" : ""}</span>
+                            <span>{st.compositeIndex}/100</span>
                           </div>
                         );
                       })}
@@ -625,44 +642,51 @@ export default function StudentAIInsightsAndMastery() {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* ================================================================= */}
-      {/* TAB 4: STUDYING STRATEGIES, TACTICS & RECOMMENDATIONS             */}
-      {/* ================================================================= */}
-      {activeSection === "STRATEGIES" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {ml?.strategies?.map((strat: any, idx: number) => (
-            <div
-              key={idx}
-              className="bg-[#1C1C24] rounded-3xl border border-white/10 p-6 flex flex-col justify-between space-y-4"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
-                    {strat.category}
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-black">
-                    {strat.impactMetric}
-                  </span>
-                </div>
-                <h3 className="text-lg font-black text-white">{strat.title}</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">{strat.tactic}</p>
-              </div>
-              <div className="pt-3 border-t border-white/10">
-                <Link
-                  href="/dashboard/curriculum"
-                  className="inline-block text-xs font-bold text-indigo-400 hover:underline"
-                >
-                  Apply Tactic in Coursework Portal →
-                </Link>
-              </div>
+          {/* TAB 4: DAILY STUDY PLAN */}
+          {activeTab === "PLAN" && (
+            <div className="space-y-3">
+              {!ml?.subjectDiagnostics?.length ? (
+                <p className="text-xs text-slate-500">Enroll in a subject to generate a daily study plan.</p>
+              ) : (
+                ml.subjectDiagnostics.map((sd: any) => (
+                  <div
+                    key={sd.subjectId}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-200/70 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white capitalize">
+                        {sd.subjectName}
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Optimal revision: {sd.optimalReviewWindow} • Predicted next score: {sd.predictedNextScorePct}%
+                      </p>
+                    </div>
+                    <span className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
+                      {sd.recommendedDailyHours} hrs / day
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
-          ))}
+          )}
         </div>
-      )}
+      </section>
+
+      {/* 6. INLINE INSTANT DOUBT TRIAGE WIDGET */}
+      <AiDoubtTriageWidget />
+
+      {/* 7. WARM EMOTIONAL BRAND SIGN-OFF (BRIDGING FORMAL & INFORMAL) */}
+      <footer className="pt-4 pb-2 px-1">
+        <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-400 dark:text-slate-500 leading-snug">
+          Padho shaanti se, manzil milegi yahi se...
+        </p>
+        <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 mt-1.5 flex items-center gap-1.5">
+          <span className="text-rose-500">♥</span>
+          <span>GuruCool • Bachhon Ki Nayi Udaan by House of GnOvATech</span>
+        </p>
+      </footer>
     </div>
   );
 }

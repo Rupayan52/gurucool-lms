@@ -1,4 +1,6 @@
 "use client";
+import { NavIcon, NavIconName } from "@/components/ui/NavIcons";
+import { FloatingAiBuddy } from "@/components/FloatingAiBuddy";
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -6,26 +8,26 @@ import { usePathname, useRouter } from "next/navigation";
 interface NavItem {
   href: string;
   label: string;
-  icon: string;
+  icon: NavIconName;
   matchExact?: boolean;
 }
 
 const STUDENT_TABS: NavItem[] = [
-  { href: "/dashboard", label: "AI Mastery", icon: "✨", matchExact: true },
-  { href: "/dashboard/player", label: "Live Class", icon: "🎥" },
-  { href: "/dashboard/curriculum", label: "Courses", icon: "📚" },
-  { href: "/dashboard/doubts", label: "Doubts", icon: "💡" },
-  { href: "/dashboard/forum", label: "Hubs", icon: "💬" },
-  { href: "/dashboard/profile", label: "Profile", icon: "👤" }
+  { href: "/dashboard", label: "Study", icon: "study", matchExact: true },
+  { href: "/dashboard/player", label: "Live", icon: "live" },
+  { href: "/dashboard/curriculum", label: "Courses", icon: "courses" },
+  { href: "/dashboard/doubts", label: "Doubts", icon: "doubts" },
+  { href: "/dashboard/forum", label: "Hubs", icon: "hubs" },
+  { href: "/dashboard/profile", label: "Profile", icon: "profile" }
 ];
 
 const TEACHER_TABS: NavItem[] = [
-  { href: "/teacher", label: "Command", icon: "⚡", matchExact: true },
-  { href: "/teacher/live-classes", label: "Live Studio", icon: "🎥" },
-  { href: "/teacher/curriculum", label: "Syllabus", icon: "📘" },
-  { href: "/teacher/doubts", label: "Doubts", icon: "💡" },
-  { href: "/teacher/resolution-center", label: "Hubs", icon: "💬" },
-  { href: "/teacher/profile", label: "Profile", icon: "👤" }
+  { href: "/teacher", label: "Command", icon: "command", matchExact: true },
+  { href: "/teacher/live-classes", label: "Live", icon: "live" },
+  { href: "/teacher/curriculum", label: "Syllabus", icon: "courses" },
+  { href: "/teacher/doubts", label: "Doubts", icon: "doubts" },
+  { href: "/teacher/resolution-center", label: "Hubs", icon: "hubs" },
+  { href: "/teacher/profile", label: "Profile", icon: "profile" }
 ];
 
 interface UserSummary {
@@ -433,20 +435,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         </div>
       )}
 
-      {/* FLOATING "← BACK TO HOME" PILL ON /login AND /register */}
-      {(pathname === "/login" || pathname === "/register") && (
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic("LIGHT");
-            router.push("/");
-          }}
-          className="fixed top-4 left-4 z-[9000] inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 text-xs font-bold shadow-lg backdrop-blur-md transition-all"
-        >
-          <span>←</span>
-          <span>Back to Home</span>
-        </button>
-      )}
+      {/* Login and Register now render their own integrated daylight navigation header */}
 
       {/* BROADENED 64PX NATIVE HEADER WITH WORKING THEME SWITCHER & PROFILE AVATAR */}
       {showAppChrome && (
@@ -500,7 +489,16 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
               }`}
               aria-label="Toggle Light or Dark Mode"
             >
-              <span>{isDarkTheme ? "☀️" : "🌙"}</span>
+              {isDarkTheme ? (
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <circle cx="12" cy="12" r="4" />
+                  <path strokeLinecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                </svg>
+              )}
               <span className="hidden xs:inline">{isDarkTheme ? "Light" : "Dark"}</span>
             </button>
 
@@ -682,14 +680,18 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                 }}
                 className={`gc-ios-tab-item ${active ? "active" : ""}`}
               >
-                <span className="gc-ios-tab-icon">{tab.icon}</span>
-                <span className="gc-ios-tab-label">{tab.label}</span>
                 {active && <span className="gc-ios-tab-indicator" />}
+                <span className="gc-ios-tab-icon">
+                  <NavIcon name={tab.icon} active={active} className="w-[20px] h-[20px]" />
+                </span>
+                <span className="gc-ios-tab-label">{tab.label}</span>
               </button>
             );
           })}
         </nav>
       )}
+    
+      <FloatingAiBuddy />
     </div>
   );
 }

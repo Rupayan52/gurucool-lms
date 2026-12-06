@@ -1,5 +1,7 @@
 "use client";
+
 import React, { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 
 export default function ProfessionalTeacherProfile() {
   const [profile, setProfile] = useState<any>(null);
@@ -8,11 +10,11 @@ export default function ProfessionalTeacherProfile() {
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [registeringId, setRegisteringId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"PROFILE" | "ROSTER" | "CATALOG">("PROFILE");
 
   const [editName, setEditName] = useState("");
   const [editBio, setEditBio] = useState("");
 
-  // Roster & Student Performance Modals
   const [activeRoster, setActiveRoster] = useState<any | null>(null);
   const [activeStudent, setActiveStudent] = useState<any | null>(null);
 
@@ -44,7 +46,7 @@ export default function ProfessionalTeacherProfile() {
     await fetch("/api/teacher/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: editName, bio: editBio })
+      body: JSON.stringify({ name: editName, bio: editBio }),
     });
     await fetchProfileData();
     setSaving(false);
@@ -54,19 +56,18 @@ export default function ProfessionalTeacherProfile() {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64String = reader.result as string;
-        setProfile({ ...profile, avatarUrl: base64String });
-        await fetch("/api/teacher/profile", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ avatarUrl: base64String })
-        });
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      const base64String = reader.result as string;
+      setProfile({ ...profile, avatarUrl: base64String });
+      await fetch("/api/teacher/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: base64String }),
+      });
+    };
+    reader.readAsDataURL(file);
   };
 
   const registerForSubject = async (subjectId: string) => {
@@ -74,7 +75,7 @@ export default function ProfessionalTeacherProfile() {
     await fetch("/api/teacher/subjects/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subjectId })
+      body: JSON.stringify({ subjectId }),
     });
     await fetchProfileData();
     setRegisteringId(null);
@@ -82,56 +83,50 @@ export default function ProfessionalTeacherProfile() {
 
   if (loading || !profile) {
     return (
-      <div className="flex justify-center items-center h-full min-h-[450px]">
-        <div className="w-8 h-8 border-4 border-pink-500/30 border-t-pink-500 rounded-full animate-spin"></div>
+      <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-4">
+        <div className="h-44 rounded-3xl gc-skeleton" />
+        <div className="h-64 rounded-3xl gc-skeleton" />
       </div>
     );
   }
 
   const registeredSubjectIds = profile.teacherRegistrations.map((tr: any) => tr.subject.id);
-  const availableSubjects = allSubjects.filter(sub => !registeredSubjectIds.includes(sub.id));
+  const availableSubjects = allSubjects.filter((sub) => !registeredSubjectIds.includes(sub.id));
+  const totalStudents = profile.teacherRegistrations.reduce(
+    (sum: number, tr: any) => sum + (tr.subject.registrations?.length || 0),
+    0
+  );
 
   return (
-    <div className="relative min-h-full p-6 lg:p-10 overflow-hidden z-0">
-      {/* Vibrant Finance-Style Abstract Shapes */}
-      <div className="absolute top-24 right-4 w-72 h-72 bg-gradient-to-br from-pink-500 to-fuchsia-600 rounded-[40px] rotate-45 blur-[90px] opacity-30 -z-10 pointer-events-none"></div>
-      <div className="absolute -bottom-28 right-36 w-96 h-96 bg-gradient-to-tr from-orange-400 to-pink-500 rounded-full blur-[100px] opacity-35 -z-10 pointer-events-none"></div>
-
-      <div className="p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto pb-28 space-y-6">
-        <div className="mb-8">
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">My Faculty Profile</h1>
-          <p className="text-sm font-medium text-slate-400 mt-1">
-            Manage your personal credentials, subject jurisdictions, and enrolled student rosters
-          </p>
+    <div className="p-4 sm:p-6 lg:p-10 max-w-5xl mx-auto pb-28 space-y-5">
+      {/* CLEAN FACULTY HEADER CARD */}
+      <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 shadow-[0_6px_28px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="h-24 bg-gradient-to-r from-slate-900 via-indigo-950 to-rose-900 px-5 py-3.5 flex items-start justify-between">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-white text-[11px] font-bold">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            Verified Faculty Mentor
+          </span>
+          <span className="text-[11px] font-semibold text-white/75">
+            Member since {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "Active"}
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* LEFT COLUMN: CRISP PORTRAIT & PERSONAL CREDENTIALS CARD */}
-          <div className="lg:col-span-5">
-            <div className="bg-white rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.06)] border border-slate-100 overflow-hidden flex flex-col h-full rounded-2xl sm:rounded-[32px]">
-              {/* Proportional Portrait Container */}
+        <div className="px-5 sm:px-7 pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 mb-5">
+            <div className="flex items-end gap-4">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="relative w-full h-72 bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center cursor-pointer group overflow-hidden"
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white dark:border-[#161925] bg-rose-100 dark:bg-rose-950 shadow-md overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
               >
                 {profile.avatarUrl ? (
-                  <img
-                    src={profile.avatarUrl}
-                    alt={profile.name}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+                  <img src={profile.avatarUrl} alt={profile.name} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400">
-                    <div className="w-20 h-20 rounded-full bg-white shadow-sm flex items-center justify-center font-black text-2xl text-pink-500 mb-2">
-                      {profile.name?.charAt(0)}
-                    </div>
-                    <span className="text-xs font-bold">Click to Upload Portrait</span>
-                  </div>
+                  <span className="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-300">
+                    {profile.name?.charAt(0)?.toUpperCase() || "F"}
+                  </span>
                 )}
-
-                {/* Subtle Floating Pill on Hover */}
-                <div className="absolute bottom-4 right-4 bg-slate-900/75 backdrop-blur-md text-white text-[11px] font-bold px-4 py-1.5 rounded-full shadow-md opacity-90 group-hover:opacity-100 transition-all">
-                  Change Photo
+                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <span className="text-[10px] font-bold text-white">Change</span>
                 </div>
                 <input
                   type="file"
@@ -142,205 +137,245 @@ export default function ProfessionalTeacherProfile() {
                 />
               </div>
 
-              {/* Clean Underline Form Inputs */}
-              <div className="p-8 flex-1 flex flex-col">
-                <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
-                  <div>
-                    <h2 className="text-lg font-black text-slate-900">My profile</h2>
-                    <p className="text-[11px] text-slate-400">Verified Faculty Account</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Member Since</p>
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "Active"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-5 mb-8">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Full Name</label>
-                      <input
-                        type="text"
-                        value={editName}
-                        onChange={e => setEditName(e.target.value)}
-                        className="w-full text-sm font-bold text-slate-800 border-b border-slate-200 focus:border-pink-500 focus:outline-none py-2 bg-transparent transition-colors"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Role Jurisdiction</label>
-                      <input
-                        type="text"
-                        readOnly
-                        value="Senior Faculty Mentor"
-                        className="w-full text-sm font-semibold text-slate-500 border-b border-slate-100 py-2 bg-transparent cursor-default"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email Address</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={profile.email}
-                      className="w-full text-sm font-medium text-slate-500 border-b border-slate-100 py-2 bg-transparent cursor-not-allowed"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Academic Bio & Specialization</label>
-                    <input
-                      type="text"
-                      value={editBio}
-                      onChange={e => setEditBio(e.target.value)}
-                      placeholder="e.g., Faculty of Physics & Quantum Mechanics"
-                      className="w-full text-sm font-medium text-slate-800 border-b border-slate-200 focus:border-pink-500 focus:outline-none py-2 bg-transparent transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-auto pt-4 flex items-center justify-between flex-wrap gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-xs font-bold text-orange-500">Live Profile Sync</span>
-                    <span className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.6)]"></span>
-                  </div>
-
-                  <button
-                    onClick={handleSave}
-                    disabled={saving}
-                    className="bg-gradient-to-r from-orange-400 to-pink-500 hover:from-orange-500 hover:to-pink-600 text-white text-xs font-bold py-3 px-10 rounded-full shadow-[0_10px_25px_rgba(236,72,153,0.35)] transition-all active:scale-95"
-                  >
-                    {saving ? "Saving..." : savedToast ? "✓ Saved" : "Save"}
-                  </button>
-                </div>
+              <div className="pb-1 min-w-0">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">
+                  {profile.name}
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{profile.email}</p>
+                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 truncate mt-0.5">
+                  {profile.bio || "Senior Faculty Educator • GuruCool"}
+                </p>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-50"
+            >
+              {saving ? "Saving..." : savedToast ? "✓ Profile Saved" : "Save Changes"}
+            </button>
           </div>
 
-          {/* RIGHT COLUMN: STACKED ROSTER & CATALOG CARDS */}
-          <div className="lg:col-span-7 flex flex-col gap-8">
-            {/* TOP CARD: MY TEACHING ROSTER */}
-            <div className="bg-white rounded-[32px] p-8 shadow-[0_20px_50px_rgba(0,0,0,0.06)] border border-slate-100 flex-1 rounded-2xl sm:rounded-[32px]">
-              <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-100 flex-wrap gap-3">
-                <h3 className="text-lg font-black text-slate-900">My Teaching Roster</h3>
-                <span className="px-3.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
-                  {profile.teacherRegistrations.length} Active
-                </span>
-              </div>
-
-              {profile.teacherRegistrations.length === 0 ? (
-                <p className="text-sm text-slate-400 text-center py-8">
-                  No subjects registered yet. Select a subject from the catalog below.
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {profile.teacherRegistrations.map((tr: any) => (
-                    <div
-                      key={tr.subject.id}
-                      className="flex items-center justify-between py-2.5 px-3 rounded-2xl hover:bg-slate-50/80 transition-colors flex-wrap gap-3"
-                    >
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-800">{tr.subject.name}</h4>
-                        <p className="text-[11px] font-medium text-slate-400">
-                          {tr.subject.registrations?.length || 0} Students Enrolled
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => setActiveRoster(tr.subject)}
-                        className="bg-gradient-to-r from-orange-400 to-pink-500 hover:from-orange-500 hover:to-pink-600 text-white text-[11px] font-bold px-5 py-2 rounded-full shadow-[0_6px_16px_rgba(244,63,94,0.3)] transition-all active:scale-95"
-                      >
-                        Manage Roster
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+          <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-slate-100 dark:border-white/10">
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Active Subjects</p>
+              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                {profile.teacherRegistrations.length}
+              </p>
             </div>
-
-            {/* BOTTOM CARD: AVAILABLE SUBJECTS CATALOG */}
-            <div className="bg-white rounded-[32px] p-8 shadow-[0_20px_50px_rgba(0,0,0,0.06)] border border-slate-100 flex-1 rounded-2xl sm:rounded-[32px]">
-              <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-100 flex-wrap gap-3">
-                <h3 className="text-lg font-black text-slate-900">Available Subjects Catalog</h3>
-                <span className="px-3.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
-                  {availableSubjects.length} Available
-                </span>
-              </div>
-
-              {availableSubjects.length === 0 ? (
-                <p className="text-sm text-slate-400 text-center py-8">
-                  You are registered for all available subjects in the catalog.
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {availableSubjects.map(sub => (
-                    <div
-                      key={sub.id}
-                      className="flex items-center justify-between py-2.5 px-3 rounded-2xl hover:bg-slate-50/80 transition-colors flex-wrap gap-3"
-                    >
-                      <div className="flex items-center gap-3.5">
-                        <span className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></span>
-                        <h4 className="text-sm font-bold text-slate-700">{sub.name}</h4>
-                      </div>
-                      <button
-                        onClick={() => registerForSubject(sub.id)}
-                        disabled={registeringId === sub.id}
-                        className="bg-gradient-to-r from-lime-500 to-emerald-500 hover:from-lime-600 hover:to-emerald-600 text-white text-[11px] font-bold px-6 py-2 rounded-full shadow-[0_6px_16px_rgba(16,185,129,0.3)] transition-all active:scale-95 disabled:opacity-50"
-                      >
-                        {registeringId === sub.id ? "Adding..." : "Register"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Total Students</p>
+              <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">
+                {totalStudents}
+              </p>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Open Catalog</p>
+              <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
+                {availableSubjects.length}
+              </p>
             </div>
           </div>
         </div>
+
+        {/* HORIZONTAL UNDERLINE TABS */}
+        <div className="px-5 sm:px-7 border-t border-slate-100 dark:border-white/10 flex items-center gap-6 overflow-x-auto hide-scrollbar">
+          {(
+            [
+              { id: "PROFILE", label: "Profile & Bio" },
+              { id: "ROSTER", label: `Teaching Roster (${profile.teacherRegistrations.length})` },
+              { id: "CATALOG", label: `Add Subjects (${availableSubjects.length})` },
+            ] as const
+          ).map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`py-3.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
+                  active
+                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                    : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* TAB 1: PROFILE & BIO */}
+      {activeTab === "PROFILE" && (
+        <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-5">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Faculty Credentials
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-[11px] font-bold text-slate-500 block mb-1.5">Full Name</label>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-500 block mb-1.5">Email Address</label>
+              <input
+                type="text"
+                readOnly
+                value={profile.email}
+                className="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm text-slate-500 opacity-70 cursor-not-allowed"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-bold text-slate-500 block mb-1.5">
+                Academic Bio &amp; Specialization
+              </label>
+              <textarea
+                rows={3}
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                placeholder="e.g., Faculty of Physics & Quantum Mechanics"
+                className="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 resize-none"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: MY TEACHING ROSTER */}
+      {activeTab === "ROSTER" && (
+        <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Active Subject Cohorts
+          </h2>
+          {profile.teacherRegistrations.length === 0 ? (
+            <p className="text-sm text-slate-500 py-6 text-center">
+              No subjects registered yet. Switch to Add Subjects to pick your courses.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {profile.teacherRegistrations.map((tr: any) => (
+                <div
+                  key={tr.subject.id}
+                  className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-100 dark:border-white/5 flex-wrap"
+                >
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      {tr.subject.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {tr.subject.registrations?.length || 0} Students Enrolled
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveRoster(tr.subject)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors"
+                  >
+                    View Student Roster →
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: AVAILABLE SUBJECTS CATALOG */}
+      {activeTab === "CATALOG" && (
+        <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Available Subjects to Teach
+          </h2>
+          {availableSubjects.length === 0 ? (
+            <p className="text-sm text-slate-500 py-6 text-center">
+              You are already registered for all available subjects.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {availableSubjects.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-100 dark:border-white/5 flex-wrap"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    <span className="text-sm font-bold text-slate-800 dark:text-white">{sub.name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => registerForSubject(sub.id)}
+                    disabled={registeringId === sub.id}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    {registeringId === sub.id ? "Adding..." : "+ Register"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* MODAL 1: ENROLLED STUDENT ROSTER */}
       {activeRoster && !activeStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-[32px] shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden rounded-2xl sm:rounded-[32px]">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-wrap gap-3">
+        <div
+          onClick={() => setActiveRoster(null)}
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-xl max-h-[82vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800"
+          >
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="text-xl font-black text-slate-900">{activeRoster.name} Roster</h3>
-                <p className="text-xs text-slate-500 mt-1">{activeRoster.registrations?.length || 0} enrolled students</p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  {activeRoster.name} Roster
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {activeRoster.registrations?.length || 0} enrolled students
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setActiveRoster(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 text-slate-600 hover:bg-slate-300"
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold"
               >
                 ✕
               </button>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-6 space-y-3">
-              {activeRoster.registrations?.length === 0 ? (
-                <div className="text-center py-10 text-slate-400 text-sm">No students enrolled in this subject yet.</div>
+            <div className="flex-1 overflow-y-auto p-5 space-y-2.5">
+              {!activeRoster.registrations?.length ? (
+                <p className="text-center py-8 text-xs text-slate-500">No students enrolled yet.</p>
               ) : (
                 activeRoster.registrations.map((reg: any) => (
                   <div
                     key={reg.student.id}
                     onClick={() => setActiveStudent({ ...reg.student, subjectName: activeRoster.name })}
-                    className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-white hover:border-pink-300 hover:shadow-md cursor-pointer transition-all flex-wrap gap-3"
+                    className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-400 cursor-pointer transition-all gap-3"
                   >
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-pink-50 text-pink-600 flex items-center justify-center font-black overflow-hidden">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 flex items-center justify-center font-extrabold overflow-hidden shrink-0">
                         {reg.student.avatarUrl ? (
-                          <img src={reg.student.avatarUrl} className="w-full h-full object-cover" />
+                          <img src={reg.student.avatarUrl} alt={reg.student.name} className="w-full h-full object-cover" />
                         ) : (
                           reg.student.name.charAt(0)
                         )}
                       </div>
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-800">{reg.student.name}</h4>
-                        <p className="text-[11px] text-slate-400">{reg.student.email}</p>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">{reg.student.name}</h4>
+                        <p className="text-xs text-slate-500 truncate">{reg.student.email}</p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold text-pink-500 uppercase tracking-wider">
-                      View Performance →
+                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                      Inspect →
                     </span>
                   </div>
                 ))
@@ -352,119 +387,111 @@ export default function ProfessionalTeacherProfile() {
 
       {/* MODAL 2: STUDENT ACADEMIC OVERVIEW */}
       {activeStudent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
-          <div className="bg-white rounded-[32px] shadow-2xl w-full max-w-2xl overflow-hidden rounded-2xl sm:rounded-[32px]">
-            <div className="h-28 bg-gradient-to-r from-orange-400 to-pink-500 relative">
+        <div
+          onClick={() => setActiveStudent(null)}
+          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 dark:border-slate-800"
+          >
+            <div className="h-20 bg-gradient-to-r from-indigo-600 to-rose-500 relative">
               <button
+                type="button"
                 onClick={() => setActiveStudent(null)}
-                className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-black/20 text-white hover:bg-black/30"
+                className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-black/25 text-white text-xs font-bold"
               >
                 ✕
               </button>
             </div>
-
-            <div className="px-8 pb-8 relative -mt-12">
-              <div className="flex items-end gap-5 mb-6">
-                <div className="w-24 h-24 rounded-2xl border-4 border-white bg-white shadow-lg overflow-hidden flex items-center justify-center font-black text-3xl text-pink-500">
+            <div className="px-6 pb-6 -mt-10 space-y-4">
+              <div className="flex items-end gap-4">
+                <div className="w-20 h-20 rounded-2xl border-4 border-white dark:border-slate-900 bg-indigo-100 dark:bg-indigo-950 overflow-hidden flex items-center justify-center font-extrabold text-2xl text-indigo-700">
                   {activeStudent.avatarUrl ? (
-                    <img src={activeStudent.avatarUrl} className="w-full h-full object-cover" />
+                    <img src={activeStudent.avatarUrl} alt={activeStudent.name} className="w-full h-full object-cover" />
                   ) : (
                     activeStudent.name.charAt(0)
                   )}
                 </div>
                 <div className="pb-1">
-                  <h2 className="text-2xl font-black text-slate-900">{activeStudent.name}</h2>
-                  <p className="text-xs font-bold text-pink-500 uppercase tracking-widest mt-0.5">
-                    {activeStudent.subjectName} • Live Performance Metrics
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">{activeStudent.name}</h2>
+                  <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400">{activeStudent.subjectName}</p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-black/25 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Institution</p>
+                  <p className="font-bold text-slate-800 dark:text-white">{activeStudent.extendedProfile?.institution || "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Target Track</p>
+                  <p className="font-bold text-slate-800 dark:text-white">{activeStudent.extendedProfile?.targetExam || "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Daily Goal</p>
+                  <p className="font-bold text-indigo-600 dark:text-indigo-400">{activeStudent.extendedProfile?.dailyStudyGoalHrs || 4} hrs/day</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Phone</p>
+                  <p className="font-bold text-slate-800 dark:text-white">{activeStudent.extendedProfile?.phone || "—"}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-[10px] font-bold text-slate-400">Guardian</p>
+                  <p className="font-bold text-slate-800 dark:text-white">
+                    {activeStudent.extendedProfile?.guardianName
+                      ? `${activeStudent.extendedProfile.guardianName} (${activeStudent.extendedProfile.guardianPhone || ""})`
+                      : "—"}
                   </p>
                 </div>
               </div>
 
-              <div className="mb-5 p-4 rounded-2xl bg-slate-50 border border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-3 text-left">
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Institution</p>
-                  <p className="text-xs font-bold text-slate-800">{activeStudent.extendedProfile?.institution || "Not specified"}</p>
-                </div>
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Target Track</p>
-                  <p className="text-xs font-bold text-slate-800">{activeStudent.extendedProfile?.targetExam || "Not specified"}</p>
-                </div>
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Learning Style</p>
-                  <p className="text-xs font-bold text-slate-800">{activeStudent.extendedProfile?.learningStyle || "Standard"}</p>
-                </div>
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Student Phone</p>
-                  <p className="text-xs font-bold text-slate-800">{activeStudent.extendedProfile?.phone || "N/A"}</p>
-                </div>
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Guardian Contact</p>
-                  <p className="text-xs font-bold text-slate-800">{activeStudent.extendedProfile?.guardianName ? activeStudent.extendedProfile.guardianName + " (" + (activeStudent.extendedProfile.guardianPhone || "") + ")" : "N/A"}</p>
-                </div>
-                <div>
-                  <p className="text-[9px] font-bold uppercase text-slate-400">Study Goal</p>
-                  <p className="text-xs font-bold text-pink-600">{activeStudent.extendedProfile?.dailyStudyGoalHrs || 4} hrs/day</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-center">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Quiz Average</p>
-                  <p className="text-2xl font-black text-emerald-500">
-                    {activeStudent.metrics?.quizAvg !== null && activeStudent.metrics?.quizAvg !== undefined
-                      ? `${activeStudent.metrics.quizAvg}%`
-                      : "N/A"}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-1">
-                    {activeStudent.metrics?.quizzesTaken || 0}/{activeStudent.metrics?.totalQuizzes || 0} Completed
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+                  <p className="text-[10px] font-bold text-slate-400">Quiz Avg</p>
+                  <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                    {activeStudent.metrics?.quizAvg != null ? `${activeStudent.metrics.quizAvg}%` : "—"}
                   </p>
                 </div>
-
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-center">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Assignments</p>
-                  <p className="text-2xl font-black text-blue-500">
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+                  <p className="text-[10px] font-bold text-slate-400">Submitted</p>
+                  <p className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">
                     {activeStudent.metrics?.submittedCount || 0}/{activeStudent.metrics?.totalAssignments || 0}
                   </p>
-                  <p className="text-[10px] text-slate-400 mt-1">
-                    {activeStudent.metrics?.gradedCount || 0} Graded
-                  </p>
                 </div>
-
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-center">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Assignment Score</p>
-                  <p className="text-2xl font-black text-orange-500">
-                    {activeStudent.metrics?.assignmentAvg !== null && activeStudent.metrics?.assignmentAvg !== undefined
-                      ? `${activeStudent.metrics.assignmentAvg}%`
-                      : "N/A"}
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+                  <p className="text-[10px] font-bold text-slate-400">Assign. Avg</p>
+                  <p className="text-xl font-extrabold text-amber-600 dark:text-amber-400">
+                    {activeStudent.metrics?.assignmentAvg != null ? `${activeStudent.metrics.assignmentAvg}%` : "—"}
                   </p>
-                  <p className="text-[10px] text-slate-400 mt-1">Verified Evaluation</p>
                 </div>
               </div>
             </div>
           </div>
         </div>
       )}
-    
-      {/* FACULTY SESSION & QUICK SIGN OUT CARD */}
-      <div className="mt-6 p-5 rounded-3xl border border-slate-200 bg-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 text-center sm:text-left">
-          <img src="/gurucool-logo.svg" alt="GnOvATech" className="w-11 h-11 rounded-2xl border border-slate-200 hidden sm:block" />
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-indigo-600">Faculty Session Governance</p>
-            <h4 className="text-sm font-black text-slate-900">House of GnOvATech • Verified Educator Portal</h4>
-            <p className="text-xs text-slate-500">All roster updates and curriculum changes sync live to enrolled student apps.</p>
-          </div>
+
+      {/* GOVERNANCE & SIGN OUT */}
+      <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs font-semibold text-slate-500">
+          <span className="font-bold text-slate-800 dark:text-white">House of GnOvATech</span>
+          <Link href="/privacy-policy" className="hover:text-indigo-600">Privacy</Link>
+          <Link href="/contact-support" className="hover:text-indigo-600">Support</Link>
         </div>
         <button
           type="button"
           onClick={async () => {
-            try { sessionStorage.clear(); await fetch("/api/auth/logout", { method: "POST" }); } catch {}
+            try {
+              sessionStorage.clear();
+              await fetch("/api/auth/logout", { method: "POST" });
+            } catch {}
             window.location.href = "/login";
           }}
-          className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all flex-shrink-0"
+          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-600 text-rose-600 dark:text-rose-300 hover:text-white font-bold text-xs transition-colors"
         >
           Sign Out of Faculty Portal
         </button>
       </div>
-</div>
+    </div>
   );
 }

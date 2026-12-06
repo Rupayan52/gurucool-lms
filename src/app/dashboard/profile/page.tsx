@@ -1,24 +1,13 @@
 "use client";
+
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 
 const BANNER_THEMES: Record<string, { label: string; classes: string }> = {
-  INDIGO_CYBER: {
-    label: "Indigo Cyber",
-    classes: "from-indigo-600 via-purple-600 to-slate-900"
-  },
-  EMERALD_QUANTUM: {
-    label: "Emerald Quantum",
-    classes: "from-emerald-600 via-teal-700 to-slate-900"
-  },
-  CRIMSON_NOVA: {
-    label: "Crimson Nova",
-    classes: "from-rose-600 via-orange-500 to-slate-900"
-  },
-  OCEANIC_DEEP: {
-    label: "Oceanic Deep",
-    classes: "from-blue-600 via-cyan-600 to-slate-900"
-  }
+  INDIGO_CYBER: { label: "Indigo", classes: "from-indigo-600 via-violet-600 to-slate-900" },
+  EMERALD_QUANTUM: { label: "Emerald", classes: "from-emerald-600 via-teal-600 to-slate-900" },
+  CRIMSON_NOVA: { label: "Sunset", classes: "from-rose-500 via-orange-500 to-slate-900" },
+  OCEANIC_DEEP: { label: "Ocean", classes: "from-blue-600 via-sky-600 to-slate-900" },
 };
 
 export default function StudentProfileDossierPage() {
@@ -32,7 +21,6 @@ export default function StudentProfileDossierPage() {
   const [user, setUser] = useState<any>(null);
   const [transcript, setTranscript] = useState<any>(null);
 
-  // Modifiable Form State
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -120,7 +108,7 @@ export default function StudentProfileDossierPage() {
       await fetch("/api/student/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ avatarUrl: base64 })
+        body: JSON.stringify({ avatarUrl: base64 }),
       });
     };
     reader.readAsDataURL(file);
@@ -129,12 +117,12 @@ export default function StudentProfileDossierPage() {
   const handleAddSkill = () => {
     const clean = newSkillInput.trim();
     if (!clean || skillsList.includes(clean)) return;
-    setSkillsList(prev => [...prev, clean]);
+    setSkillsList((prev) => [...prev, clean]);
     setNewSkillInput("");
   };
 
   const handleRemoveSkill = (skill: string) => {
-    setSkillsList(prev => prev.filter(s => s !== skill));
+    setSkillsList((prev) => prev.filter((s) => s !== skill));
   };
 
   const handleSaveAll = async () => {
@@ -165,12 +153,12 @@ export default function StudentProfileDossierPage() {
           linkedinUrl,
           githubUrl,
           portfolioUrl,
-          bannerTheme
-        })
+          bannerTheme,
+        }),
       });
       if (res.ok) {
         setSavedBanner(true);
-        setTimeout(() => setSavedBanner(false), 3000);
+        setTimeout(() => setSavedBanner(false), 2800);
         await fetchProfile();
       }
     } catch (e) {
@@ -182,13 +170,13 @@ export default function StudentProfileDossierPage() {
 
   if (loading || !user) {
     return (
-      <div className="flex justify-center items-center h-full min-h-[500px]">
-        <div className="w-9 h-9 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+      <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-4">
+        <div className="h-44 rounded-3xl gc-skeleton" />
+        <div className="h-64 rounded-3xl gc-skeleton" />
       </div>
     );
   }
 
-  // Real-Time Profile Completeness Calculation
   const completenessFields = [
     name,
     avatarUrl,
@@ -204,45 +192,35 @@ export default function StudentProfileDossierPage() {
     guardianName,
     guardianPhone,
     careerGoals,
-    skillsList.length > 0 ? "yes" : ""
+    skillsList.length > 0 ? "yes" : "",
   ];
-  const filledCount = completenessFields.filter(f => Boolean(f && String(f).trim())).length;
+  const filledCount = completenessFields.filter((f) => Boolean(f && String(f).trim())).length;
   const completenessPct = Math.round((filledCount / completenessFields.length) * 100);
-
   const activeBannerClass =
     BANNER_THEMES[bannerTheme]?.classes || BANNER_THEMES.INDIGO_CYBER.classes;
 
-  return (
-    <div className="p-3 sm:p-6 lg:p-10 max-w-7xl mx-auto pb-28 space-y-6">
-      {/* ================================================================= */}
-      {/* HERO BANNER, AVATAR UPLOAD & LIVE COMPLETENESS METER              */}
-      {/* ================================================================= */}
-      <div className="bg-[#1C1C24] rounded-[32px] border border-white/10 overflow-hidden shadow-2xl">
-        {/* Customizable Gradient Cover */}
-        <div className={`h-44 bg-gradient-to-r ${activeBannerClass} relative p-6 flex justify-between items-start`}>
-          <div className="flex items-center gap-2 bg-black/35 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 max-w-full overflow-x-auto hide-scrollbar flex-wrap sm:flex-nowrap">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                availability === "Available"
-                  ? "bg-emerald-400"
-                  : availability === "In Deep Focus"
-                  ? "bg-indigo-400"
-                  : "bg-amber-400"
-              }`}
-            />
-            <span className="text-[11px] font-bold text-white">{availability}</span>
-          </div>
+  const inputClass =
+    "w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 transition-colors";
+  const labelClass =
+    "text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1.5";
 
-          {/* Theme Switcher Pills */}
-          <div className="flex items-center gap-2 bg-black/35 backdrop-blur-md p-1.5 rounded-full border border-white/10 max-w-full overflow-x-auto hide-scrollbar flex-wrap sm:flex-nowrap">
+  return (
+    <div className="p-4 sm:p-6 lg:p-10 max-w-5xl mx-auto pb-28 space-y-5">
+      {/* CLEAN PROFILE HEADER CARD */}
+      <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 shadow-[0_6px_28px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className={`h-24 sm:h-28 bg-gradient-to-r ${activeBannerClass} px-5 py-3.5 flex items-start justify-between`}>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/30 backdrop-blur-md text-white text-[11px] font-bold">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            {availability}
+          </span>
+          <div className="flex items-center gap-1 bg-black/30 backdrop-blur-md p-1 rounded-full">
             {Object.entries(BANNER_THEMES).map(([key, theme]) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => setBannerTheme(key)}
-                className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                  bannerTheme === key
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-white/70 hover:text-white"
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all ${
+                  bannerTheme === key ? "bg-white text-slate-900" : "text-white/80 hover:text-white"
                 }`}
               >
                 {theme.label}
@@ -251,26 +229,22 @@ export default function StudentProfileDossierPage() {
           </div>
         </div>
 
-        {/* Identity Bar Below Cover */}
-        <div className="px-8 pb-8 relative">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 -mt-16 mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-end gap-6">
-              {/* Avatar with Hover Upload */}
+        <div className="px-5 sm:px-7 pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 mb-5">
+            <div className="flex items-end gap-4">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl border-4 border-[#1C1C24] bg-[#252530] shadow-2xl overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white dark:border-[#161925] bg-indigo-100 dark:bg-indigo-950 shadow-md overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
               >
                 {avatarUrl ? (
                   <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-4xl font-black text-indigo-400">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-indigo-700 dark:text-indigo-300">
                     {name?.charAt(0)?.toUpperCase() || "S"}
                   </span>
                 )}
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-center p-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-white bg-indigo-600 px-3 py-1 rounded-full">
-                    Upload Photo
-                  </span>
+                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <span className="text-[10px] font-bold text-white">Edit</span>
                 </div>
                 <input
                   type="file"
@@ -281,349 +255,201 @@ export default function StudentProfileDossierPage() {
                 />
               </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                    {name || "Student Scholar"}
-                  </h1>
-                  <span className="px-3 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[10px] font-black uppercase tracking-widest">
-                    Verified Student
-                  </span>
-                </div>
-                <p className="text-sm font-semibold text-slate-300">
-                  {headline || "Add your academic headline (e.g., Biotechnology & Physics Scholar)"}
+              <div className="pb-1 min-w-0">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">
+                  {name || "Student"}
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {phone || user.email}
                 </p>
-                <p className="text-xs text-slate-400">
-                  {user.email} {location ? `• ${location}` : ""} {institution ? `• ${institution}` : ""}
+                <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                  {targetExam || institution || "Verified GuruCool Student"}
                 </p>
               </div>
             </div>
 
-            {/* Save Button & Profile Completeness Meter */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-              <div className="bg-[#13131A] border border-white/10 rounded-2xl px-4 py-3 min-w-[200px]">
-                <div className="flex items-center justify-between text-[11px] font-bold mb-1.5 flex-wrap gap-2.5">
-                  <span className="text-slate-400">Dossier Completeness</span>
-                  <span className="text-emerald-400">{completenessPct}%</span>
-                </div>
-                <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+            <div className="flex items-center gap-3">
+              <div className="hidden sm:block text-right">
+                <p className="text-[11px] font-bold text-slate-500">Profile {completenessPct}%</p>
+                <div className="w-28 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full mt-1 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500"
+                    className="h-full bg-indigo-600 rounded-full"
                     style={{ width: `${completenessPct}%` }}
                   />
                 </div>
               </div>
-
               <button
+                type="button"
                 onClick={handleSaveAll}
                 disabled={saving}
-                className="px-7 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-indigo-600/25 transition-all active:scale-95 disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-50"
               >
-                {saving ? "Saving Dossier..." : savedBanner ? "✓ Profile Saved" : "Save All Changes"}
+                {saving ? "Saving..." : savedBanner ? "✓ Saved" : "Save Changes"}
               </button>
             </div>
           </div>
 
-          {/* Quick Verified Academic KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 gap-4 pt-6 border-t border-white/10">
-            <div className="bg-[#13131A] rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Enrolled Subjects
-              </p>
-              <p className="text-2xl font-black text-white mt-1">
+          {/* Compact 4-Stat Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 border-t border-slate-100 dark:border-white/10">
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Subjects</p>
+              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
                 {transcript?.enrolledCourses?.length || 0}
               </p>
             </div>
-            <div className="bg-[#13131A] rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Verified Quiz Avg
-              </p>
-              <p className="text-2xl font-black text-emerald-400 mt-1">
-                {transcript?.quizAverage !== null && transcript?.quizAverage !== undefined
-                  ? `${transcript.quizAverage}%`
-                  : "N/A"}
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Quiz Avg</p>
+              <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
+                {transcript?.quizAverage != null ? `${transcript.quizAverage}%` : "—"}
               </p>
             </div>
-            <div className="bg-[#13131A] rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Assignment Avg
-              </p>
-              <p className="text-2xl font-black text-indigo-400 mt-1">
-                {transcript?.assignmentAverage !== null && transcript?.assignmentAverage !== undefined
-                  ? `${transcript.assignmentAverage}%`
-                  : "N/A"}
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Assignments</p>
+              <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">
+                {transcript?.assignmentAverage != null ? `${transcript.assignmentAverage}%` : "—"}
               </p>
             </div>
-            <div className="bg-[#13131A] rounded-2xl p-4 border border-white/5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Daily Study Target
-              </p>
-              <p className="text-2xl font-black text-amber-400 mt-1">
-                {dailyStudyGoalHrs} hrs/day
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/25">
+              <p className="text-[10px] font-bold text-slate-500">Daily Target</p>
+              <p className="text-lg font-extrabold text-amber-600 dark:text-amber-400">
+                {dailyStudyGoalHrs} hrs
               </p>
             </div>
           </div>
         </div>
+
+        {/* PW-STYLE CLEAN HORIZONTAL UNDERLINE TABS */}
+        <div className="px-5 sm:px-7 border-t border-slate-100 dark:border-white/10 flex items-center gap-6 overflow-x-auto hide-scrollbar">
+          {(
+            [
+              { id: "IDENTITY", label: "Identity" },
+              { id: "ACADEMICS", label: "Academics" },
+              { id: "GUARDIAN_LINKS", label: "Guardian & Links" },
+              { id: "TRANSCRIPT", label: "Transcript" },
+            ] as const
+          ).map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`py-3.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
+                  active
+                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                    : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* ================================================================= */}
-      {/* 4-SECTION DOSSIER NAVIGATION TABS                                 */}
-      {/* ================================================================= */}
-      <div className="flex items-center gap-2 flex-wrap bg-[#1C1C24] p-2 rounded-2xl border border-white/10">
-        {[
-          { id: "IDENTITY", label: "1. Personal Identity & Bio" },
-          { id: "ACADEMICS", label: "2. Academic Track, Skills & Study Preferences" },
-          { id: "GUARDIAN_LINKS", label: "3. Guardian Contacts & Portfolio Links" },
-          { id: "TRANSCRIPT", label: "4. Verified Live Academic Transcript" }
-        ].map((t: any) => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === t.id
-                ? "bg-indigo-600 text-white shadow-md"
-                : "text-slate-400 hover:text-white hover:bg-white/5"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ================================================================= */}
-      {/* TAB 1: PERSONAL IDENTITY & BIO                                    */}
-      {/* ================================================================= */}
+      {/* TAB 1: IDENTITY */}
       {activeTab === "IDENTITY" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7 bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-6">
-            <h2 className="text-lg font-black text-white border-b border-white/10 pb-4">
-              Personal Identity & Contact Information
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Personal Details
             </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Full Legal / Display Name
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="Your full name"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>Full Name</label>
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Live Presence Status
-                </label>
-                <select
-                  value={availability}
-                  onChange={e => setAvailability(e.target.value)}
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="Available">🟢 Available for Study & Mentorship</option>
-                  <option value="In Deep Focus">🟣 In Deep Focus (Do Not Disturb)</option>
-                  <option value="In Live Session">🔴 In Live Faculty Session</option>
-                  <option value="Offline">⚪ Offline</option>
+                <label className={labelClass}>Status</label>
+                <select value={availability} onChange={(e) => setAvailability(e.target.value)} className={inputClass}>
+                  <option value="Available">Available</option>
+                  <option value="In Deep Focus">In Deep Focus</option>
+                  <option value="In Live Session">In Live Session</option>
+                  <option value="Offline">Offline</option>
                 </select>
               </div>
-
               <div className="sm:col-span-2">
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Academic Headline
-                </label>
+                <label className={labelClass}>Headline</label>
                 <input
                   type="text"
                   value={headline}
-                  onChange={e => setHeadline(e.target.value)}
-                  placeholder="e.g., B.Tech Biotechnology Scholar | Quantum Physics & Bioprocess Enthusiast"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  onChange={(e) => setHeadline(e.target.value)}
+                  placeholder="e.g., Class 12 Science / B.Tech Scholar"
+                  className={inputClass}
                 />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Date of Birth
-                </label>
-                <input
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={e => setDateOfBirth(e.target.value)}
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>Phone / WhatsApp</label>
+                <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 ..." className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Personal Phone / WhatsApp
-                </label>
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={e => setPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>Date of Birth</label>
+                <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  City & State / Location
-                </label>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={e => setLocation(e.target.value)}
-                  placeholder="e.g., Kolkata, West Bengal"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>City &amp; State</label>
+                <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Kolkata, West Bengal" className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Registered Email (Verified)
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={user.email}
-                  className="w-full bg-[#13131A]/50 border border-white/5 rounded-xl px-4 py-3 text-sm text-slate-500 cursor-not-allowed"
-                />
+                <label className={labelClass}>Email (Verified)</label>
+                <input type="text" readOnly value={user.email} className={`${inputClass} opacity-60 cursor-not-allowed`} />
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-6 flex flex-col justify-between">
-            <div className="space-y-4">
-              <h2 className="text-lg font-black text-white border-b border-white/10 pb-4">
-                About Me & Career Aspirations
-              </h2>
-
-              <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Personal Biography
-                </label>
-                <textarea
-                  value={bio}
-                  onChange={e => setBio(e.target.value)}
-                  rows={4}
-                  placeholder="Introduce yourself to your faculty mentors and batchmates..."
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-indigo-500 resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Long-Term Career & Research Goals
-                </label>
-                <textarea
-                  value={careerGoals}
-                  onChange={e => setCareerGoals(e.target.value)}
-                  rows={4}
-                  placeholder="What are you working toward? (e.g., Cracking top national fellowships, publishing research, mastering computational biology...)"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-indigo-500 resize-none"
-                />
-              </div>
+          <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              About &amp; Goals
+            </h2>
+            <div>
+              <label className={labelClass}>Short Bio</label>
+              <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} className={`${inputClass} resize-none`} />
             </div>
-
-            <button
-              onClick={handleSaveAll}
-              disabled={saving}
-              className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider shadow-md"
-            >
-              {saving ? "Saving..." : "Save Personal Identity"}
-            </button>
+            <div>
+              <label className={labelClass}>Career &amp; Study Goals</label>
+              <textarea value={careerGoals} onChange={(e) => setCareerGoals(e.target.value)} rows={3} className={`${inputClass} resize-none`} />
+            </div>
           </div>
         </div>
       )}
 
-      {/* ================================================================= */}
-      {/* TAB 2: ACADEMIC TRACK, SKILLS & STUDY PREFERENCES                 */}
-      {/* ================================================================= */}
+      {/* TAB 2: ACADEMICS */}
       {activeTab === "ACADEMICS" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7 bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-6">
-            <h2 className="text-lg font-black text-white border-b border-white/10 pb-4">
-              Institution, Target Exam & Learning Calibration
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Academic Track &amp; Study Style
             </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  School / University / Institution Name
-                </label>
-                <input
-                  type="text"
-                  value={institution}
-                  onChange={e => setInstitution(e.target.value)}
-                  placeholder="e.g., Vellore Institute of Technology (VIT)"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>School / College / Institution</label>
+                <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Current Academic Level / Batch
-                </label>
-                <input
-                  type="text"
-                  value={academicLevel}
-                  onChange={e => setAcademicLevel(e.target.value)}
-                  placeholder="e.g., Undergraduate / Class 12 / Phygital Batch"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>Class / Level</label>
+                <input type="text" value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)} className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Target Examination / Major Track
-                </label>
-                <input
-                  type="text"
-                  value={targetExam}
-                  onChange={e => setTargetExam(e.target.value)}
-                  placeholder="e.g., GATE BT / JEE Advanced / Honours Research"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>Target Exam</label>
+                <input type="text" value={targetExam} onChange={(e) => setTargetExam(e.target.value)} className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Expected Graduation / Exam Year
-                </label>
-                <input
-                  type="text"
-                  value={graduationYear}
-                  onChange={e => setGraduationYear(e.target.value)}
-                  placeholder="e.g., 2027"
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
+                <label className={labelClass}>Target Year</label>
+                <input type="text" value={graduationYear} onChange={(e) => setGraduationYear(e.target.value)} className={inputClass} />
               </div>
-
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                  Preferred Learning Style
-                </label>
-                <select
-                  value={learningStyle}
-                  onChange={e => setLearningStyle(e.target.value)}
-                  className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="Visual & Derivation-First">Visual & Derivation-First</option>
-                  <option value="Problem-Solving & Numerical Intensive">Problem-Solving & Numerical Intensive</option>
-                  <option value="Conceptual & Research Reading">Conceptual & Research Reading</option>
-                  <option value="1-on-1 Interactive Mentorship">1-on-1 Interactive Mentorship</option>
+                <label className={labelClass}>Learning Style</label>
+                <select value={learningStyle} onChange={(e) => setLearningStyle(e.target.value)} className={inputClass}>
+                  <option value="Visual & Derivation-First">Visual &amp; Derivation-First</option>
+                  <option value="Problem-Solving & Numerical Intensive">Problem-Solving Intensive</option>
+                  <option value="Conceptual & Research Reading">Conceptual Reading</option>
+                  <option value="1-on-1 Interactive Mentorship">1-on-1 Mentorship</option>
                 </select>
               </div>
-
-              <div className="sm:col-span-2">
-                <div className="flex items-center justify-between mb-2 flex-wrap gap-2.5">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                    Daily Self-Study Target (Hours / Day)
-                  </label>
-                  <span className="text-sm font-black text-indigo-400">{dailyStudyGoalHrs} Hours</span>
+              <div className="sm:col-span-2 pt-1">
+                <div className="flex justify-between text-xs font-bold mb-1.5">
+                  <span className="text-slate-500">Daily Self-Study Target</span>
+                  <span className="text-indigo-600 dark:text-indigo-400">{dailyStudyGoalHrs} hrs/day</span>
                 </div>
                 <input
                   type="range"
@@ -631,311 +457,186 @@ export default function StudentProfileDossierPage() {
                   max={14}
                   step={0.5}
                   value={dailyStudyGoalHrs}
-                  onChange={e => setDailyStudyGoalHrs(Number(e.target.value))}
-                  className="w-full accent-indigo-500 cursor-pointer"
+                  onChange={(e) => setDailyStudyGoalHrs(Number(e.target.value))}
+                  className="w-full accent-indigo-600 cursor-pointer"
                 />
               </div>
             </div>
           </div>
 
-          {/* Skills & Academic Interests Tag Manager */}
-          <div className="lg:col-span-5 bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-6 flex flex-col justify-between">
-            <div className="space-y-4">
-              <h2 className="text-lg font-black text-white border-b border-white/10 pb-4">
-                Skills, Subjects & Research Tags
-              </h2>
-              <p className="text-xs text-slate-400">
-                Add key subjects, programming tools, or lab competencies visible to your faculty mentors.
-              </p>
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newSkillInput}
-                  onChange={e => setNewSkillInput(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && (e.preventDefault(), handleAddSkill())}
-                  placeholder="e.g., Organic Chemistry, Bioprocess, Python..."
-                  className="flex-1 bg-[#13131A] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddSkill}
-                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
-                >
-                  + Add
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-2">
-                {skillsList.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">No skill tags added yet.</p>
-                ) : (
-                  skillsList.map((skill, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-bold"
-                    >
-                      {skill}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSkill(skill)}
-                        className="text-indigo-400 hover:text-white"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <button
-              onClick={handleSaveAll}
-              disabled={saving}
-              className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider shadow-md"
-            >
-              {saving ? "Saving..." : "Save Academic Preferences"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 3: GUARDIAN CONTACTS & PORTFOLIO LINKS                        */}
-      {/* ================================================================= */}
-      {activeTab === "GUARDIAN_LINKS" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-6 bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-5">
-            <h2 className="text-lg font-black text-white border-b border-white/10 pb-4">
-              Parent / Guardian Emergency & Progress Contact
+          <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Subjects &amp; Skill Tags
             </h2>
-            <p className="text-xs text-slate-400">
-              Shared exclusively with verified faculty for academic progress reporting and mentorship updates.
-            </p>
-
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                Parent / Guardian Full Name
-              </label>
+            <div className="flex gap-2">
               <input
                 type="text"
-                value={guardianName}
-                onChange={e => setGuardianName(e.target.value)}
-                placeholder="Guardian Name"
-                className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
+                value={newSkillInput}
+                onChange={(e) => setNewSkillInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddSkill())}
+                placeholder="Add a subject or skill..."
+                className={inputClass}
               />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                Parent / Guardian Phone Number
-              </label>
-              <input
-                type="text"
-                value={guardianPhone}
-                onChange={e => setGuardianPhone(e.target.value)}
-                placeholder="+91 98765 00000"
-                className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-5">
-            <h2 className="text-lg font-black text-white border-b border-white/10 pb-4">
-              External Portfolio & Research Profiles
-            </h2>
-
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                GitHub / Lab Repository URL
-              </label>
-              <input
-                type="url"
-                value={githubUrl}
-                onChange={e => setGithubUrl(e.target.value)}
-                placeholder="https://github.com/yourusername"
-                className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                LinkedIn Profile URL
-              </label>
-              <input
-                type="url"
-                value={linkedinUrl}
-                onChange={e => setLinkedinUrl(e.target.value)}
-                placeholder="https://linkedin.com/in/yourprofile"
-                className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
-                Personal Website / Zenodo / Google Scholar URL
-              </label>
-              <input
-                type="url"
-                value={portfolioUrl}
-                onChange={e => setPortfolioUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full bg-[#13131A] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <button
-              onClick={handleSaveAll}
-              disabled={saving}
-              className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider shadow-md"
-            >
-              {saving ? "Saving..." : "Save Contacts & Links"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 4: VERIFIED LIVE ACADEMIC TRANSCRIPT (READ-ONLY DB SYNC)      */}
-      {/* ================================================================= */}
-      {activeTab === "TRANSCRIPT" && (
-        <div className="space-y-6">
-          <div className="bg-[#1C1C24] rounded-3xl border border-white/10 p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4 flex-wrap gap-2.5">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                  Live PostgreSQL Ledger
-                </span>
-                <h2 className="text-xl font-black text-white mt-0.5">
-                  Verified Course Enrollments & Assessment Transcript
-                </h2>
-              </div>
-              <Link
-                href="/dashboard/curriculum"
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs"
+              <button
+                type="button"
+                onClick={handleAddSkill}
+                className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs shrink-0"
               >
-                Open Coursework Portal →
-              </Link>
+                + Add
+              </button>
             </div>
-
-            {/* Enrolled Subjects List */}
-            <div>
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3">
-                Active Registered Subjects ({transcript?.enrolledCourses?.length || 0})
-              </h3>
-              {!transcript?.enrolledCourses || transcript.enrolledCourses.length === 0 ? (
-                <p className="text-xs text-slate-500">No subjects enrolled yet.</p>
+            <div className="flex flex-wrap gap-2">
+              {skillsList.length === 0 ? (
+                <p className="text-xs text-slate-400">No tags added yet.</p>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {transcript.enrolledCourses.map((c: any) => (
-                    <div
-                      key={c.subjectId}
-                      className="p-4 rounded-2xl bg-[#13131A] border border-white/10 flex flex-col justify-between"
-                    >
-                      <div>
-                        <h4 className="text-base font-black text-white capitalize">{c.subjectName}</h4>
-                        <p className="text-xs text-indigo-400 font-bold mt-1">
-                          Mentors:{" "}
-                          {c.mentors?.length > 0
-                            ? c.mentors.map((m: string) => `Prof. ${m}`).join(", ")
-                            : "Pending"}
-                        </p>
-                      </div>
-                      <p className="text-[10px] text-slate-500 mt-3">
-                        Enrolled {new Date(c.enrolledAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                  ))}
+                skillsList.map((skill, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold"
+                  >
+                    {skill}
+                    <button type="button" onClick={() => handleRemoveSkill(skill)} className="opacity-70 hover:opacity-100">
+                      ✕
+                    </button>
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: GUARDIAN & LINKS */}
+      {activeTab === "GUARDIAN_LINKS" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Parent / Guardian Contact
+            </h2>
+            <div>
+              <label className={labelClass}>Guardian Full Name</label>
+              <input type="text" value={guardianName} onChange={(e) => setGuardianName(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>Guardian Phone</label>
+              <input type="text" value={guardianPhone} onChange={(e) => setGuardianPhone(e.target.value)} className={inputClass} />
+            </div>
+          </div>
+
+          <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Portfolio &amp; Links
+            </h2>
+            <div>
+              <label className={labelClass}>GitHub URL</label>
+              <input type="url" value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>LinkedIn URL</label>
+              <input type="url" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>Portfolio / Research URL</label>
+              <input type="url" value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} className={inputClass} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: VERIFIED TRANSCRIPT */}
+      {activeTab === "TRANSCRIPT" && (
+        <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 sm:p-7 space-y-6">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Enrolled Courses &amp; Scores
+              </h2>
+              <p className="text-xs text-slate-500">Live verified academic records</p>
+            </div>
+            <Link
+              href="/dashboard/curriculum"
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs"
+            >
+              Open Courses →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {!transcript?.enrolledCourses?.length ? (
+              <p className="text-xs text-slate-500">No subjects enrolled yet.</p>
+            ) : (
+              transcript.enrolledCourses.map((c: any) => (
+                <div key={c.subjectId} className="p-4 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-100 dark:border-white/5">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white capitalize">{c.subjectName}</h3>
+                  <p className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold mt-1">
+                    {c.mentors?.length ? c.mentors.map((m: string) => `Prof. ${m}`).join(", ") : "Mentor assigned soon"}
+                  </p>
                 </div>
+              ))
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-white/10">
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                Recent Quizzes ({transcript?.quizzesCompleted || 0})
+              </h3>
+              {!transcript?.recentQuizAttempts?.length ? (
+                <p className="text-xs text-slate-500">No quiz attempts yet.</p>
+              ) : (
+                transcript.recentQuizAttempts.map((att: any) => (
+                  <div key={att.id} className="p-3 rounded-xl bg-slate-50 dark:bg-black/25 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 dark:text-white truncate">{att.quiz?.title}</span>
+                    <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-extrabold text-xs shrink-0">
+                      {att.score}/{att.maxScore}
+                    </span>
+                  </div>
+                ))
               )}
             </div>
 
-            {/* Recent Quiz & Assignment Records */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-white/10">
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3">
-                  Recent Verified Quiz Attempts ({transcript?.quizzesCompleted || 0})
-                </h3>
-                {!transcript?.recentQuizAttempts || transcript.recentQuizAttempts.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">No quiz attempts recorded yet.</p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {transcript.recentQuizAttempts.map((att: any) => (
-                      <div
-                        key={att.id}
-                        className="p-3.5 rounded-xl bg-[#13131A] border border-white/5 flex items-center justify-between flex-wrap gap-2.5"
-                      >
-                        <div>
-                          <p className="text-xs font-bold text-white">{att.quiz?.title}</p>
-                          <p className="text-[10px] text-slate-400">
-                            {new Date(att.submittedAt).toLocaleString()}
-                          </p>
-                        </div>
-                        <span className="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-black text-xs">
-                          {att.score}/{att.maxScore} (
-                          {Math.round((att.score / att.maxScore) * 100)}%)
-                        </span>
-                      </div>
-                    ))}
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                Recent Assignments ({transcript?.assignmentsSubmitted || 0})
+              </h3>
+              {!transcript?.recentSubmissions?.length ? (
+                <p className="text-xs text-slate-500">No assignments submitted yet.</p>
+              ) : (
+                transcript.recentSubmissions.map((sub: any) => (
+                  <div key={sub.id} className="p-3 rounded-xl bg-slate-50 dark:bg-black/25 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 dark:text-white truncate">{sub.assignment?.title}</span>
+                    <span className="px-2.5 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs shrink-0">
+                      {sub.status === "GRADED" ? `${sub.awardedMarks}/${sub.assignment?.maxMarks}` : "Submitted"}
+                    </span>
                   </div>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3">
-                  Recent Assignment Submissions ({transcript?.assignmentsSubmitted || 0})
-                </h3>
-                {!transcript?.recentSubmissions || transcript.recentSubmissions.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">No assignments submitted yet.</p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {transcript.recentSubmissions.map((sub: any) => (
-                      <div
-                        key={sub.id}
-                        className="p-3.5 rounded-xl bg-[#13131A] border border-white/5 flex items-center justify-between flex-wrap gap-2.5"
-                      >
-                        <div>
-                          <p className="text-xs font-bold text-white">{sub.assignment?.title}</p>
-                          <p className="text-[10px] text-slate-400">
-                            {new Date(sub.submittedAt).toLocaleString()}
-                          </p>
-                        </div>
-                        {sub.status === "GRADED" ? (
-                          <span className="px-3 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-black text-xs">
-                            {sub.awardedMarks}/{sub.assignment?.maxMarks}
-                          </span>
-                        ) : (
-                          <span className="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-black text-[10px]">
-                            Submitted
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                ))
+              )}
             </div>
           </div>
         </div>
       )}
-    
-      {/* MOBILE-FRIENDLY ACCOUNT SESSION BAR */}
-      <div className="mt-6 p-5 rounded-3xl border border-rose-500/20 bg-rose-500/5 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="text-center sm:text-left">
-          <p className="text-xs font-black uppercase tracking-widest text-rose-400">Account Session</p>
-          <p className="text-xs text-slate-400 mt-0.5">Signed in to GuruCool Phygital Workspace</p>
+
+      {/* POLICIES, HELP & ACCOUNT SIGN-OUT ROW */}
+      <div className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <Link href="/privacy-policy" className="hover:text-indigo-600">Privacy Policy</Link>
+          <Link href="/terms-of-service" className="hover:text-indigo-600">Terms</Link>
+          <Link href="/contact-support" className="hover:text-indigo-600">Help &amp; Support</Link>
         </div>
         <button
           type="button"
           onClick={async () => {
-            try { await fetch("/api/auth/logout", { method: "POST" }); } catch {}
+            try {
+              sessionStorage.clear();
+              await fetch("/api/auth/logout", { method: "POST" });
+            } catch {}
             window.location.href = "/login";
           }}
-          className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-rose-600/20 transition-all"
+          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-600 text-rose-600 dark:text-rose-300 hover:text-white font-bold text-xs transition-colors"
         >
-          Sign Out of GuruCool
+          Sign Out
         </button>
       </div>
-</div>
+    </div>
   );
 }
