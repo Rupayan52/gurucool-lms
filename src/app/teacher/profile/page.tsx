@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 
 export default function ProfessionalTeacherProfile() {
   const [profile, setProfile] = useState<any>(null);
@@ -112,50 +113,49 @@ export default function ProfessionalTeacherProfile() {
         </div>
 
         <div className="px-5 sm:px-7 pb-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 mb-5">
-            <div className="flex items-end gap-4">
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white dark:border-[#161925] bg-rose-100 dark:bg-rose-950 shadow-md overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
-              >
-                {profile.avatarUrl ? (
-                  <img src={profile.avatarUrl} alt={profile.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-300">
-                    {profile.name?.charAt(0)?.toUpperCase() || "F"}
-                  </span>
-                )}
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="text-[10px] font-bold text-white">Change</span>
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  ref={fileInputRef}
-                  className="hidden"
-                  onChange={handleImageUpload}
-                />
+          <div className="flex items-end justify-between gap-3">
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="-mt-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-white dark:border-[#161925] bg-rose-100 dark:bg-rose-950 shadow-md overflow-hidden relative group cursor-pointer flex items-center justify-center shrink-0"
+            >
+              {profile.avatarUrl ? (
+                <img src={profile.avatarUrl} alt={profile.name} className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-300">
+                  {profile.name?.charAt(0)?.toUpperCase() || "F"}
+                </span>
+              )}
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <span className="text-[10px] font-bold text-white">Change</span>
               </div>
-
-              <div className="pb-1 min-w-0">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">
-                  {profile.name}
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{profile.email}</p>
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 truncate mt-0.5">
-                  {profile.bio || "Senior Faculty Educator • GuruCool"}
-                </p>
-              </div>
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                className="hidden"
+                onChange={handleImageUpload}
+              />
             </div>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={handleSave}
               disabled={saving}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-50"
+              className="mt-3 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white font-bold text-xs shadow-sm transition-colors disabled:opacity-50"
             >
               {saving ? "Saving..." : savedToast ? "✓ Profile Saved" : "Save Changes"}
-            </button>
+            </motion.button>
+          </div>
+
+          <div className="mt-3 mb-5">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              {profile.name}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{profile.email}</p>
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 mt-1">
+              {profile.bio || "Senior Faculty Educator • GuruCool"}
+            </p>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-slate-100 dark:border-white/10">
@@ -180,13 +180,13 @@ export default function ProfessionalTeacherProfile() {
           </div>
         </div>
 
-        {/* HORIZONTAL UNDERLINE TABS */}
-        <div className="px-5 sm:px-7 border-t border-slate-100 dark:border-white/10 flex items-center gap-6 overflow-x-auto hide-scrollbar">
+        {/* 3-COLUMN SPRING UNDERLINE TABS */}
+        <div className="grid grid-cols-3 border-t border-slate-100 dark:border-white/10 px-2 sm:px-6">
           {(
             [
-              { id: "PROFILE", label: "Profile & Bio" },
-              { id: "ROSTER", label: `Teaching Roster (${profile.teacherRegistrations.length})` },
-              { id: "CATALOG", label: `Add Subjects (${availableSubjects.length})` },
+              { id: "PROFILE", label: "Profile" },
+              { id: "ROSTER", label: `Roster (${profile.teacherRegistrations.length})` },
+              { id: "CATALOG", label: `Subjects (${availableSubjects.length})` },
             ] as const
           ).map((t) => {
             const active = activeTab === t.id;
@@ -195,13 +195,20 @@ export default function ProfessionalTeacherProfile() {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`py-3.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
+                className={`relative py-3.5 text-xs sm:text-sm font-bold text-center transition-colors ${
                   active
-                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400"
+                    ? "text-indigo-600 dark:text-indigo-400"
+                    : "text-slate-500 hover:text-slate-900 dark:text-slate-400"
                 }`}
               >
                 {t.label}
+                {active && (
+                  <motion.span
+                    layoutId="teacherProfileTabUnderline"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-t-full bg-indigo-600 dark:bg-indigo-400"
+                  />
+                )}
               </button>
             );
           })}

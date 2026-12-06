@@ -511,24 +511,28 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
               }`}
               aria-label="Open Profile Menu"
             >
-              <div
-                className={`relative w-8 h-8 rounded-full font-black text-xs flex items-center justify-center overflow-hidden shadow-sm ${
-                  isTeacherRoute
-                    ? "bg-gradient-to-br from-pink-500 to-rose-500 text-white"
-                    : "bg-gradient-to-br from-teal-200 to-emerald-300 text-slate-900"
-                }`}
-              >
-                {currentUser?.avatarUrl ? (
-                  <img
-                    src={currentUser.avatarUrl}
-                    alt={displayName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  avatarInitial
-                )}
+              <div className="relative w-8 h-8 shrink-0">
+                <div
+                  className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center overflow-hidden shadow-sm ${
+                    isTeacherRoute
+                      ? "bg-gradient-to-br from-pink-500 to-rose-500 text-white"
+                      : "bg-gradient-to-br from-teal-200 to-emerald-300 text-slate-900"
+                  }`}
+                >
+                  {currentUser?.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    avatarInitial
+                  )}
+                </div>
                 <span
-                  className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-slate-900 ${presenceDotColor}`}
+                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
+                    isDarkTheme ? "border-slate-900" : "border-white"
+                  } ${presenceDotColor}`}
                 />
               </div>
               <span className="text-xs font-extrabold max-w-[84px] truncate">
@@ -639,18 +643,15 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         </div>
       )}
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={pathname}
-          initial={{ opacity: 0, y: 12, scale: 0.99 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -12, scale: 0.99 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-          className="gc-fast-viewport"
-        >
-          {children}
-        </motion.div>
-      </AnimatePresence>
+      <motion.div
+        key={pathname}
+        initial={{ opacity: 0.72, y: 5 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+        className="gc-fast-viewport"
+      >
+        {children}
+      </motion.div>
 
       {showAppChrome && (
         <nav
@@ -675,7 +676,13 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                 }}
                 className={`gc-ios-tab-item ${active ? "active" : ""}`}
               >
-                {active && <span className="gc-ios-tab-indicator" />}
+                {active && (
+                  <motion.span
+                    layoutId="gcActiveTabIndicator"
+                    transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                    className="gc-ios-tab-indicator"
+                  />
+                )}
                 <span className="gc-ios-tab-icon">
                   <NavIcon name={tab.icon} active={active} className="w-[20px] h-[20px]" />
                 </span>

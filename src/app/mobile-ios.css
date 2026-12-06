@@ -236,3 +236,38 @@ html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-label {
 html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-indicator {
   background: #818CF8 !important;
 }
+
+/* RAZOR-CLEAN NATIVE TAB BAR v3 */
+.gc-ios-tab-item,
+.gc-ios-tab-item.active {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gc-ios-tab-item:active .gc-ios-tab-icon {
+  transform: scale(0.88);
+}
+
+.gc-ios-tab-item.active .gc-ios-tab-indicator {
+  width: 34px !important;
+  height: 3px !important;
+  border-radius: 0 0 999px 999px !important;
+  background: #141518 !important;
+}
+
+html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-indicator {
+  background: #818CF8 !important;
+}
+
+.gc-ios-tab-item.active .gc-ios-tab-icon,
+.gc-ios-tab-item.active .gc-ios-tab-label {
+  color: #141518 !important;
+  font-weight: 800 !important;
+}
+
+html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-icon,
+html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-label {
+  color: #FFFFFF !important;
+}
