@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
+export const maxDuration = 60;
+
 const FALLBACK_SECRET = "gurucool_super_secret_key_2026";
 
 function verifySessionToken(token: string): { userId: string; role?: string } | null {
@@ -138,6 +140,7 @@ export async function POST(req: Request) {
           model: ollamaModel,
           stream: false,
           think: false,
+          keep_alive: "30m",
           messages: [
             { role: "system", content: systemPrompt },
             ...trimmedHistory,
