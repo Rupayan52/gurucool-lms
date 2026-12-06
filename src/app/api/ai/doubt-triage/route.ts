@@ -14,7 +14,7 @@ interface ProviderTarget {
   url: string;
   model: string;
   headers: Record<string, string>;
-  timeoutMs: number;
+  connectTimeoutMs: number;
 }
 
 function verifySessionToken(token: string): { userId: string; role?: string } | null {
@@ -35,7 +35,6 @@ function cleanModelOutput(raw: string): string {
   return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
-// Strips <think>...</think> blocks cleanly even when split across streaming chunks
 class ThinkStreamFilter {
   private inThink = false;
   private carry = "";
@@ -57,7 +56,6 @@ class ThinkStreamFilter {
       } else {
         const startIdx = text.toLowerCase().indexOf("<think>");
         if (startIdx === -1) {
-          // Hold trailing partial "<thin" in case a tag spans chunks
           const lastLt = text.lastIndexOf("<");
           if (lastLt !== -1 && text.length - lastLt < 7) {
             out += text.slice(0, lastLt);
@@ -101,13 +99,13 @@ async function logAiResolution(data: {
 function buildProviderChain(): ProviderTarget[] {
   const providers: ProviderTarget[] = [];
 
-  // 1. Primary 24/7 Cloud GPU: Cloudflare Workers AI (OpenAI-compatible)
+  // 1. Primary 24/7 Cloud GPU: Cloudflare Workers AI (FP8-Fast 70B + 8B instant backup)
   const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (cfAccountId && cfToken) {
     const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`;
     const cfPrimaryModel =
-      process.env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/google/gemma-4-26b-a4b-it";
+      process.env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
     const cfFallbackModel = "@cf/meta/llama-3.1-8b-instruct-fast";
 
     providers.push({
@@ -119,7 +117,7 @@ function buildProviderChain(): ProviderTarget[] {
         "Content-Type": "application/json",
         Authorization: `Bearer ${cfToken}`,
       },
-      timeoutMs: 18000,
+      connectTimeoutMs: 15000,
     });
 
     if (cfPrimaryModel !== cfFallbackModel) {
@@ -132,12 +130,12 @@ function buildProviderChain(): ProviderTarget[] {
           "Content-Type": "application/json",
           Authorization: `Bearer ${cfToken}`,
         },
-        timeoutMs: 14000,
+        connectTimeoutMs: 12000,
       });
     }
   }
 
-  // 2. Blazing-Fast LPU Failover: Groq Cloud
+  // 2. Groq Cloud Failover (if configured)
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey) {
     providers.push({
@@ -149,11 +147,11 @@ function buildProviderChain(): ProviderTarget[] {
         "Content-Type": "application/json",
         Authorization: `Bearer ${groqKey}`,
       },
-      timeoutMs: 15000,
+      connectTimeoutMs: 12000,
     });
   }
 
-  // 3. Third Cloud Safety Net: OpenRouter
+  // 3. OpenRouter Failover (if configured)
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
   if (openRouterKey) {
     providers.push({
@@ -167,11 +165,11 @@ function buildProviderChain(): ProviderTarget[] {
         "HTTP-Referer": "https://gurucool-lms.vercel.app",
         "X-Title": "GuruCool GuruAI",
       },
-      timeoutMs: 18000,
+      connectTimeoutMs: 15000,
     });
   }
 
-  // 4. Optional Custom Self-Hosted GPU Server (vLLM / RunPod / Together)
+  // 4. Optional Custom Self-Hosted GPU Server
   const customBaseUrl = process.env.GURUAI_BASE_URL?.trim();
   if (customBaseUrl) {
     const cleanBase = customBaseUrl.replace(/\/+$/, "");
@@ -185,11 +183,11 @@ function buildProviderChain(): ProviderTarget[] {
       url: cleanBase.endsWith("/chat/completions") ? cleanBase : `${cleanBase}/chat/completions`,
       model: process.env.GURUAI_CUSTOM_MODEL?.trim() || "gurucool-mentor",
       headers,
-      timeoutMs: 20000,
+      connectTimeoutMs: 18000,
     });
   }
 
-  // 5. Optional Local Laptop Ollama Tunnel (Last-resort fallback if configured)
+  // 5. Optional Local Laptop Ollama Tunnel
   const ollamaBaseUrl = process.env.GURUAI_OLLAMA_URL?.trim();
   if (ollamaBaseUrl) {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -202,7 +200,7 @@ function buildProviderChain(): ProviderTarget[] {
       url: `${ollamaBaseUrl.replace(/\/+$/, "")}/api/chat`,
       model: process.env.GURUAI_MODEL?.trim() || "gurucool-mentor",
       headers,
-      timeoutMs: 25000,
+      connectTimeoutMs: 20000,
     });
   }
 
@@ -350,7 +348,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "GuruAI cloud keys are not configured yet. Add CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN or GROQ_API_KEY in Vercel Environment Variables.",
+            "GuruAI cloud keys are not configured yet. Add CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN in Vercel Environment Variables.",
         },
         { status: 503 }
       );
@@ -373,9 +371,9 @@ export async function POST(req: Request) {
           "Help with any Indian Boards, JEE, NEET, Biology, B.Tech, or GATE chapter—even if not enrolled.",
           "Skip long filler intros. Format clearly for a mobile screen:",
           "**Core Idea:** (1 clear sentence)",
-          "**Key Steps / Formula:** (2–4 crisp bullet points)",
-          "**Quick Example:** (1 concise example)",
-          "If the student just greets you, reply warmly in 1–2 lines and ask what topic they want to master. Match their language (English or Hinglish).",
+          "**Key Steps / Formula:** (2-4 crisp bullet points)",
+          "**Quick Example:** (1 concise solved example)",
+          "If the student just greets you, reply warmly in 1-2 lines and offer a starter problem. Match their language (English or Hinglish).",
         ].join("\n");
 
     const trimmedHistory = Array.isArray(history)
@@ -396,11 +394,11 @@ export async function POST(req: Request) {
 
     let activeProvider: ProviderTarget | null = null;
     let activeResponse: Response | null = null;
-    let activeTimeout: ReturnType<typeof setTimeout> | null = null;
+    let activeController: AbortController | null = null;
 
     for (const provider of providers) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), provider.timeoutMs);
+      const connectTimer = setTimeout(() => controller.abort(), provider.connectTimeoutMs);
 
       try {
         const requestBody =
@@ -410,7 +408,7 @@ export async function POST(req: Request) {
                 messages: chatMessages,
                 stream: Boolean(stream),
                 temperature: isExamTrick ? 0.25 : 0.35,
-                max_tokens: isExamTrick ? 240 : 420,
+                max_tokens: isExamTrick ? 260 : 480,
               }
             : {
                 model: provider.model,
@@ -431,21 +429,23 @@ export async function POST(req: Request) {
           body: JSON.stringify(requestBody),
         });
 
+        // Clear the connect timeout immediately once HTTP headers arrive
+        clearTimeout(connectTimer);
+
         if (res.ok && (!stream || res.body)) {
           activeProvider = provider;
           activeResponse = res;
-          activeTimeout = timer;
+          activeController = controller;
           break;
         }
 
-        clearTimeout(timer);
         const errSnippet = await res.text().catch(() => "");
         console.warn(
           `GuruAI failover: ${provider.name} returned HTTP ${res.status}`,
           errSnippet.slice(0, 180)
         );
       } catch (err: any) {
-        clearTimeout(timer);
+        clearTimeout(connectTimer);
         console.warn(`GuruAI failover: ${provider.name} failed ->`, err?.message || err);
       }
     }
@@ -461,10 +461,11 @@ export async function POST(req: Request) {
     }
 
     // =========================================================================
-    // LIVE NDJSON TOKEN STREAM (Normalizes OpenAI SSE & Ollama NDJSON)
+    // LIVE NDJSON TOKEN STREAM WITH SLIDING IDLE WATCHDOG (Never cuts off mid-reply)
     // =========================================================================
     if (stream && activeResponse.body) {
       const providerRef = activeProvider;
+      const controllerRef = activeController;
       const reader = activeResponse.body.getReader();
       const decoder = new TextDecoder();
       const encoder = new TextEncoder();
@@ -474,6 +475,14 @@ export async function POST(req: Request) {
         async start(streamController) {
           let buffer = "";
           let fullAnswer = "";
+          let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+          const resetIdleTimer = () => {
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => {
+              controllerRef?.abort();
+            }, 30000);
+          };
 
           const emitRawDelta = (rawDelta: string) => {
             if (!rawDelta) return;
@@ -499,12 +508,13 @@ export async function POST(req: Request) {
                 const delta =
                   parsed?.choices?.[0]?.delta?.content ??
                   parsed?.choices?.[0]?.message?.content ??
+                  parsed?.response ??
                   "";
                 if (typeof delta === "string" && delta) {
                   emitRawDelta(delta);
                 }
               } catch {
-                // Ignore non-JSON SSE keepalive comments
+                // Ignore non-JSON SSE keepalives
               }
             } else {
               try {
@@ -519,10 +529,13 @@ export async function POST(req: Request) {
             }
           };
 
+          resetIdleTimer();
+
           try {
             while (true) {
               const { value, done } = await reader.read();
               if (done) break;
+              resetIdleTimer();
 
               buffer += decoder.decode(value, { stream: true });
               const lines = buffer.split("\n");
@@ -575,12 +588,12 @@ export async function POST(req: Request) {
               )
             );
           } finally {
-            if (activeTimeout) clearTimeout(activeTimeout);
+            if (idleTimer) clearTimeout(idleTimer);
             streamController.close();
           }
         },
         cancel() {
-          if (activeTimeout) clearTimeout(activeTimeout);
+          controllerRef?.abort();
           reader.cancel().catch(() => {});
         },
       });
@@ -596,11 +609,10 @@ export async function POST(req: Request) {
     }
 
     // NON-STREAMING FALLBACK
-    if (activeTimeout) clearTimeout(activeTimeout);
     const data = await activeResponse.json();
     const rawContent =
       activeProvider.kind === "openai"
-        ? data?.choices?.[0]?.message?.content || ""
+        ? data?.choices?.[0]?.message?.content || data?.response || ""
         : data?.message?.content || "";
     const aiAnswer =
       cleanModelOutput(rawContent) ||
