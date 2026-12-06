@@ -27,6 +27,21 @@ function cleanModelOutput(raw: string): string {
     .trim();
 }
 
+async function logAiResolution(data: {
+  studentId: string;
+  subjectId: string | null;
+  question: string;
+  aiAnswer: string;
+  status: string;
+}) {
+  try {
+    return await prisma.aiDoubtResolution.create({ data });
+  } catch (dbErr) {
+    console.error("Non-fatal AiDoubtResolution log error:", dbErr);
+    return null;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const cookieStore = await cookies();
@@ -78,14 +93,12 @@ export async function POST(req: Request) {
       const aiAnswer = `Got it, ${firstName}. I've flagged "${cleanQuestion}" for your Faculty Resolution Queue so your subject teacher can review it personally. You can also attach a photo of your notebook in the Doubt Desk for an even faster reply.`;
       const status = "ESCALATED_TO_FACULTY";
 
-      const record = await prisma.aiDoubtResolution.create({
-        data: {
-          studentId,
-          subjectId: subjectId || null,
-          question: cleanQuestion,
-          aiAnswer,
-          status,
-        },
+      const record = await logAiResolution({
+        studentId,
+        subjectId: subjectId || null,
+        question: cleanQuestion,
+        aiAnswer,
+        status,
       });
 
       return NextResponse.json({ success: true, record, aiAnswer, status });
@@ -188,15 +201,13 @@ export async function POST(req: Request) {
       );
     }
 
-    const record = await prisma.aiDoubtResolution.create({
-      data: {
+    const record = await logAiResolution({
         studentId,
         subjectId: subjectId || null,
         question: cleanQuestion,
         aiAnswer,
         status,
-      },
-    });
+      });
 
     return NextResponse.json({ success: true, record, aiAnswer, status });
   } catch (error: any) {
