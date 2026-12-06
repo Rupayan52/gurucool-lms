@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!newPassword || newPassword.length < 6) return NextResponse.json({ error: "Invalid password" }, { status: 400 });
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string, tokenVersion: number };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string, tokenVersion: number };
     const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
 
     if (!user || user.tokenVersion !== decoded.tokenVersion) return NextResponse.json({ error: "Session expired." }, { status: 401 });

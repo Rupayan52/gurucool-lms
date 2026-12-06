@@ -7,7 +7,7 @@ async function authenticate() {
   const cookieStore = await cookies();
   const token = cookieStore.get("token_teacher")?.value;
   if (!token) throw new Error("Unauthorized");
-  const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string };
+  const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string };
   return decoded.userId;
 }
 

@@ -12,7 +12,7 @@ async function authenticateStudent() {
   if (!token) throw new Error("Unauthorized");
   const decoded = jwt.verify(
     token,
-    process.env.JWT_SECRET || "fallback_secret"
+    process.env.JWT_SECRET!
   ) as { userId: string; role: string };
   return decoded.userId;
 }

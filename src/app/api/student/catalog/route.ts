@@ -9,7 +9,7 @@ export async function GET(req: Request) {
     const token = cookieStore.get("token_student")?.value;
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string };
 
     // Fetch subjects deeply nested with their registered teachers
     const subjects = await prisma.subject.findMany({

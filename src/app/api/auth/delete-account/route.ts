@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const token = cookieStore.get("auth_token")?.value;
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string };
 
     const request = await prisma.deletionRequest.findUnique({
       where: { userId: decoded.userId }

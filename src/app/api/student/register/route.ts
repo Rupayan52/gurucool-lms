@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     
     // Extract both userId AND role from the token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string, role: string };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string, role: string };
     
     // STRICT RBAC: Block Teachers/Admins from registering as students
     if (decoded.role === "TEACHER" || decoded.role === "FACULTY" || decoded.role === "ADMIN") {

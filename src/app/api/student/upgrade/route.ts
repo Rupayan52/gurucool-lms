@@ -9,7 +9,7 @@ export async function POST() {
     const token = cookieStore.get("auth_token")?.value;
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string };
 
     // Simulate payment processing delay
     await new Promise(resolve => setTimeout(resolve, 1500));

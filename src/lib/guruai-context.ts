@@ -48,8 +48,7 @@ export async function buildPersonalizedAiContext(
 
   const fullName = user?.name || (portalRole === "TEACHER" ? "Professor" : "Student");
   const firstName = fullName.split(" ")[0] || fullName;
-  const effectiveRole: "STUDENT" | "TEACHER" =
-    portalRole === "TEACHER" || user?.role === "TEACHER" ? "TEACHER" : "STUDENT";
+  const effectiveRole: "STUDENT" | "TEACHER" = user?.role === "TEACHER" ? "TEACHER" : "STUDENT";
 
   if (effectiveRole === "TEACHER") {
     return buildTeacherContext(userId, fullName, firstName, user?.bio || null, currentQuestion);

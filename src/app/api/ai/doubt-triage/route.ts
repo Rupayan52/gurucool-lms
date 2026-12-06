@@ -7,7 +7,6 @@ import { buildPersonalizedAiContext } from "@/lib/guruai-context";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const FALLBACK_SECRETS = ["gurucool_super_secret_key_2026", "fallback_secret"];
 
 type GuruAiMode =
   | "CONCEPT"
@@ -27,17 +26,33 @@ interface ProviderTarget {
 }
 
 function verifySessionToken(token: string): { userId: string; role?: string } | null {
-  const secrets = [process.env.JWT_SECRET, ...FALLBACK_SECRETS].filter(Boolean) as string[];
-  for (const secret of secrets) {
-    try {
-      const decoded: any = jwt.verify(token, secret);
-      const userId = decoded?.userId || decoded?.id;
-      if (userId) return { userId: String(userId), role: decoded?.role };
-    } catch {
-      // Try next secret
-    }
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    console.error("CRITICAL: JWT_SECRET environment variable is missing.");
+    return null;
+  }
+  try {
+    const decoded: any = jwt.verify(token, secret);
+    const userId = decoded?.userId || decoded?.id;
+    if (userId) return { userId: String(userId), role: decoded?.role };
+  } catch {
+    return null;
   }
   return null;
+}
+
+async function checkAiRateLimit(key: string, maxRequests = 20, windowMs = 60000): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - windowMs);
+    const count = await prisma.rateLimit.count({
+      where: { ip: key, createdAt: { gte: since } },
+    });
+    if (count >= maxRequests) return false;
+    await prisma.rateLimit.create({ data: { ip: key } });
+    return true;
+  } catch {
+    return true; // Fail open on transient DB hiccup
+  }
 }
 
 function cleanModelOutput(raw: string): string {
@@ -352,6 +367,14 @@ export async function POST(req: Request) {
     }
 
     const userId = session.userId;
+
+    const allowed = await checkAiRateLimit(`ai:${userId}`, 20, 60000);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "You are sending messages too quickly. Please wait a moment and try again." },
+        { status: 429 }
+      );
+    }
 
     if (!question || typeof question !== "string" || !question.trim()) {
       return NextResponse.json({ error: "Question is required" }, { status: 400 });

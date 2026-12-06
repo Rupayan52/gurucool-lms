@@ -7,7 +7,7 @@ async function authenticateTeacher() {
   const cookieStore = await cookies();
   const token = cookieStore.get("token_teacher")?.value || cookieStore.get("auth_token")?.value;
   if (!token) throw new Error("Unauthorized");
-  const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string, role: string };
+  const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string, role: string };
   if (decoded.role !== "TEACHER" && decoded.role !== "FACULTY") throw new Error("Forbidden");
   return decoded.userId;
 }

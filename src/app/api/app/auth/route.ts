@@ -11,7 +11,7 @@ import {
 } from "@/lib/security";
 
 function signAppToken(userId: string, role: string): string {
-  const secret = process.env.JWT_SECRET || "fallback_secret";
+  const secret = process.env.JWT_SECRET!;
   return jwt.sign({ userId, role }, secret, { expiresIn: "30d" });
 }
 

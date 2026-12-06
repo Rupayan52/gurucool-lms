@@ -20,7 +20,7 @@ async function getAuth(preferredRole?: "STUDENT" | "TEACHER") {
 
   if (!token) return null;
   try {
-    return jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as { userId: string; role: string };
+    return jwt.verify(token, process.env.JWT_SECRET!) as { userId: string; role: string };
   } catch {
     return null;
   }
