@@ -6,24 +6,130 @@ import { motion, AnimatePresence } from "framer-motion";
 
 type BuddyMode = "CONCEPT" | "EXAM_TRICK" | "FACULTY";
 
+interface EnrolledCohort {
+  subjectId: string;
+  subjectName: string;
+  teacherId: string;
+  teacherName: string;
+}
+
 interface ChatMessage {
   id: string;
   sender: "ai" | "user";
   text: string;
   time: string;
+  mode?: BuddyMode;
   badge?: string;
   escalated?: boolean;
+  sourceQuestion?: string;
   streaming?: boolean;
 }
 
-const STARTER_CHIPS = [
+const CONCEPT_CHIPS = [
   "Explain the Nernst equation in plain English",
+  "Difference between mitosis and meiosis",
   "Summarize 1st & 2nd Laws of Thermodynamics",
-  "Give me a quick 15-minute revision plan for today",
+];
+
+const SHORTCUT_CHIPS = [
+  "Nernst equation 298K fast exam shortcut",
+  "Mitosis vs Meiosis 10-second mnemonic",
+  "Thermodynamics sign convention cheat card",
 ];
 
 function nowTime() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-extrabold text-slate-950 dark:text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-mono text-[12px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedMessage({ text, streaming }: { text: string; streaming?: boolean }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1.5">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        const isLast = idx === lines.length - 1;
+
+        if (!line) return <div key={idx} className="h-1" />;
+
+        // Heading line (## or ###)
+        if (/^#{1,3}\s+/.test(line)) {
+          const heading = line.replace(/^#{1,3}\s+/, "");
+          return (
+            <p key={idx} className="font-extrabold text-slate-950 dark:text-white pt-1">
+              {renderInlineMarkdown(heading)}
+            </p>
+          );
+        }
+
+        // Bullet line (- or *)
+        if (/^[-*•]\s+/.test(line)) {
+          const content = line.replace(/^[-*•]\s+/, "");
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-0.5">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+              <span className="flex-1">
+                {renderInlineMarkdown(content)}
+                {isLast && streaming && (
+                  <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-indigo-500 animate-pulse rounded-xs" />
+                )}
+              </span>
+            </div>
+          );
+        }
+
+        // Numbered step line (1. / 2.)
+        const numMatch = line.match(/^(\d+\.)\s+(.*)$/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-0.5">
+              <span className="font-extrabold text-indigo-600 dark:text-indigo-400 shrink-0">
+                {numMatch[1]}
+              </span>
+              <span className="flex-1">
+                {renderInlineMarkdown(numMatch[2])}
+                {isLast && streaming && (
+                  <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-indigo-500 animate-pulse rounded-xs" />
+                )}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <p key={idx}>
+            {renderInlineMarkdown(line)}
+            {isLast && streaming && (
+              <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-indigo-500 animate-pulse rounded-xs" />
+            )}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 export function FloatingAiBuddy() {
@@ -34,8 +140,20 @@ export function FloatingAiBuddy() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  // Real Faculty Escalation Drawer state
+  const [escalateOpen, setEscalateOpen] = useState(false);
+  const [cohorts, setCohorts] = useState<EnrolledCohort[]>([]);
+  const [cohortsLoaded, setCohortsLoaded] = useState(false);
+  const [selectedCohortKey, setSelectedCohortKey] = useState("");
+  const [escalateTitle, setEscalateTitle] = useState("");
+  const [escalateDesc, setEscalateDesc] = useState("");
+  const [escalateContext, setEscalateContext] = useState("");
+  const [escalating, setEscalating] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const isStudentPortal = pathname?.startsWith("/dashboard");
   const isHiddenRoute =
@@ -63,13 +181,13 @@ export function FloatingAiBuddy() {
         {
           id: "welcome-1",
           sender: "ai",
-          text: "Hey there! Welcome to GuruAI.",
+          text: "Hey there! Welcome to **GuruAI**.",
           time: t,
         },
         {
           id: "welcome-2",
           sender: "ai",
-          text: "Ask me any formula, concept, or tough homework question. If it needs your teacher's personal attention, I'll route it straight to your Faculty Resolution queue.",
+          text: "Pick **Academic Concept** for step-by-step clarity, **Exam Shortcut** for fast cheat cards, or **Escalate to Teacher** to send any doubt straight to your faculty desk.",
           time: t,
         },
       ]);
@@ -91,15 +209,122 @@ export function FloatingAiBuddy() {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, loading, open]);
+  }, [messages, loading, open, escalateOpen]);
 
   if (!isStudentPortal) return null;
+
+  const loadCohorts = async () => {
+    if (cohortsLoaded) return;
+    try {
+      const res = await fetch("/api/doubts?role=student");
+      if (res.ok) {
+        const data = await res.json();
+        const list: EnrolledCohort[] = data.enrolledCohorts || [];
+        setCohorts(list);
+        if (list.length > 0) {
+          setSelectedCohortKey(`${list[0].subjectId}:::${list[0].teacherId}`);
+        }
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setCohortsLoaded(true);
+    }
+  };
+
+  const openEscalateDrawer = (prefillQuestion?: string, prefillAiAnswer?: string) => {
+    const lastUser = [...messages].reverse().find((m) => m.sender === "user");
+    const lastAi = [...messages]
+      .reverse()
+      .find((m) => m.sender === "ai" && !m.id.startsWith("welcome-"));
+
+    const q = (prefillQuestion || input.trim() || lastUser?.text || "").trim();
+    setEscalateTitle(q ? q.slice(0, 95) : "");
+    setEscalateDesc(q);
+    setEscalateContext((prefillAiAnswer || lastAi?.text || "").slice(0, 450));
+    setEscalateOpen(true);
+    loadCohorts();
+  };
+
+  const handleStopStream = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    setMessages((prev) => prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)));
+  };
+
+  const submitFacultyEscalation = async () => {
+    if (!escalateDesc.trim() || escalating) return;
+    setEscalating(true);
+
+    const [subjectId, teacherId] = selectedCohortKey
+      ? selectedCohortKey.split(":::")
+      : [undefined, undefined];
+
+    try {
+      const res = await fetch("/api/ai/doubt-triage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "FACULTY",
+          title: escalateTitle.trim() || escalateDesc.trim().slice(0, 95),
+          question: escalateDesc.trim(),
+          subjectId,
+          teacherId,
+          aiContext: escalateContext,
+        }),
+      });
+      const data = await res.json();
+      setEscalateOpen(false);
+      setInput("");
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `u-esc-${Date.now()}`,
+          sender: "user",
+          text: `Escalate to Teacher: ${escalateTitle.trim() || escalateDesc.trim()}`,
+          time: nowTime(),
+        },
+        {
+          id: `a-esc-${Date.now()}`,
+          sender: "ai",
+          text: res.ok
+            ? data.aiAnswer
+            : data.error || "Could not escalate right now. Please try from the Doubt Desk.",
+          time: nowTime(),
+          mode: "FACULTY",
+          badge: "Escalated to Faculty",
+          escalated: Boolean(res.ok),
+        },
+      ]);
+      setMode("CONCEPT");
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-esc-${Date.now()}`,
+          sender: "ai",
+          text: "Network error while sending to faculty. Please try again.",
+          time: nowTime(),
+        },
+      ]);
+    } finally {
+      setEscalating(false);
+    }
+  };
 
   const sendDoubt = async (rawText: string, overrideMode?: BuddyMode) => {
     const cleanQ = rawText.trim();
     if (!cleanQ || loading) return;
 
     const activeMode = overrideMode || mode;
+    if (activeMode === "FACULTY") {
+      openEscalateDrawer(cleanQ);
+      return;
+    }
+
+    setEscalateOpen(false);
     const timestamp = nowTime();
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -110,30 +335,34 @@ export function FloatingAiBuddy() {
 
     const recentHistory = messages
       .filter((m) => !m.id.startsWith("welcome-") && !m.streaming && m.text.trim())
-      .slice(-4)
+      .slice(-6)
       .map((m) => ({ sender: m.sender, text: m.text }));
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
 
-    const shouldStream = activeMode !== "FACULTY";
+    const badgeLabel =
+      activeMode === "EXAM_TRICK" ? "⚡ Exam Shortcut" : "Academic Concept";
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const res = await fetch("/api/ai/doubt-triage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           question: cleanQ,
           mode: activeMode,
           history: recentHistory,
-          stream: shouldStream,
+          stream: true,
         }),
       });
 
       const contentType = res.headers.get("content-type") || "";
 
-      // STREAMING NDJSON PATH
       if (res.ok && contentType.includes("application/x-ndjson") && res.body) {
         const aiMsgId = `a-${Date.now()}`;
         let createdBubble = false;
@@ -165,7 +394,9 @@ export function FloatingAiBuddy() {
                       sender: "ai",
                       text: evt.delta,
                       time: nowTime(),
-                      badge: "Instant AI Resolution",
+                      mode: activeMode,
+                      badge: badgeLabel,
+                      sourceQuestion: cleanQ,
                       streaming: true,
                     },
                   ]);
@@ -216,9 +447,11 @@ export function FloatingAiBuddy() {
             {
               id: aiMsgId,
               sender: "ai",
-              text: "I'm ready! Could you share a bit more detail on the question?",
+              text: "I'm ready! Share your exact topic or problem.",
               time: nowTime(),
-              badge: "Instant AI Resolution",
+              mode: activeMode,
+              badge: badgeLabel,
+              sourceQuestion: cleanQ,
             },
           ]);
         } else {
@@ -229,10 +462,8 @@ export function FloatingAiBuddy() {
         return;
       }
 
-      // STANDARD JSON PATH (Faculty Escalation or Error)
       const data = await res.json();
       if (res.ok) {
-        const isEscalated = data.status === "ESCALATED_TO_FACULTY";
         setMessages((prev) => [
           ...prev,
           {
@@ -240,8 +471,9 @@ export function FloatingAiBuddy() {
             sender: "ai",
             text: data.aiAnswer,
             time: nowTime(),
-            badge: isEscalated ? "Escalated to Faculty" : "Instant AI Resolution",
-            escalated: isEscalated,
+            mode: activeMode,
+            badge: badgeLabel,
+            sourceQuestion: cleanQ,
           },
         ]);
       } else {
@@ -250,27 +482,50 @@ export function FloatingAiBuddy() {
           {
             id: `e-${Date.now()}`,
             sender: "ai",
-            text: data.error || "I couldn't reach the study engine right now. Please try again in a moment.",
+            text: data.error || "Could not reach GuruAI right now. Please try again.",
             time: nowTime(),
           },
         ]);
       }
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e-${Date.now()}`,
-          sender: "ai",
-          text: "Looks like your connection blipped. Check your network and tap send again.",
-          time: nowTime(),
-        },
-      ]);
+    } catch (err: any) {
+      if (err?.name !== "AbortError") {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-${Date.now()}`,
+            sender: "ai",
+            text: "Connection blipped. Check your network and tap send again.",
+            time: nowTime(),
+          },
+        ]);
+      }
     } finally {
+      abortRef.current = null;
       setLoading(false);
     }
   };
 
   const hasActiveStream = messages.some((m) => m.streaming);
+  const lastUserMsg = [...messages].reverse().find((m) => m.sender === "user");
+  const lastAiMsg = [...messages]
+    .reverse()
+    .find((m) => m.sender === "ai" && !m.id.startsWith("welcome-"));
+
+  const activeStarterChips = mode === "EXAM_TRICK" ? SHORTCUT_CHIPS : CONCEPT_CHIPS;
+  const inputPlaceholder =
+    mode === "EXAM_TRICK"
+      ? 'Topic for Exam Shortcut (e.g., "Nernst 298K trick")...'
+      : 'Ask any concept or doubt (e.g., "Explain mitosis")...';
+
+  const handleModeButtonClick = (targetMode: BuddyMode) => {
+    if (targetMode === "FACULTY") {
+      openEscalateDrawer();
+      return;
+    }
+    setEscalateOpen(false);
+    setMode(targetMode);
+    setTimeout(() => inputRef.current?.focus(), 60);
+  };
 
   return (
     <>
@@ -319,6 +574,7 @@ export function FloatingAiBuddy() {
               }}
             />
 
+            {/* Header */}
             <header className="relative z-10 shrink-0 h-16 px-4 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -344,7 +600,9 @@ export function FloatingAiBuddy() {
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    24/7 Doubts • Auto-escalates to faculty
+                    {mode === "EXAM_TRICK"
+                      ? "⚡ Exam Shortcut Mode • Always-On Cloud"
+                      : "24/7 Cloud Tutor • Auto-escalates to faculty"}
                   </p>
                 </div>
               </div>
@@ -352,6 +610,8 @@ export function FloatingAiBuddy() {
               <button
                 type="button"
                 onClick={() => {
+                  handleStopStream();
+                  setEscalateOpen(false);
                   setMessages([]);
                   setInput("");
                 }}
@@ -361,22 +621,30 @@ export function FloatingAiBuddy() {
               </button>
             </header>
 
+            {/* Chat Stream */}
             <div
               ref={scrollRef}
               className="relative z-10 flex-1 overflow-y-auto px-4 py-5 space-y-3.5 max-w-2xl w-full mx-auto"
             >
               {messages.map((msg, idx) => {
                 const isUser = msg.sender === "user";
+                const showAiActions =
+                  !isUser &&
+                  !msg.id.startsWith("welcome-") &&
+                  !msg.streaming &&
+                  !msg.escalated &&
+                  Boolean(msg.sourceQuestion);
+
                 return (
                   <motion.div
                     key={msg.id}
                     initial={{ opacity: 0, y: 10, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.2, delay: idx < 2 ? idx * 0.08 : 0 }}
+                    transition={{ duration: 0.18, delay: idx < 2 ? idx * 0.06 : 0 }}
                     className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`max-w-[86%] rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed shadow-xs ${
+                      className={`max-w-[88%] rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed shadow-xs ${
                         isUser
                           ? "bg-indigo-600 text-white rounded-br-md"
                           : "bg-white dark:bg-[#171B2A] text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 rounded-bl-md"
@@ -386,6 +654,8 @@ export function FloatingAiBuddy() {
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-2 ${
                             msg.escalated
+                              ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+                              : msg.mode === "EXAM_TRICK"
                               ? "bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300"
                               : "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
                           }`}
@@ -393,12 +663,56 @@ export function FloatingAiBuddy() {
                           {msg.badge}
                         </span>
                       )}
-                      <p className="whitespace-pre-wrap">
-                        {msg.text}
-                        {msg.streaming && (
-                          <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-indigo-500 animate-pulse rounded-xs" />
-                        )}
-                      </p>
+
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap">{msg.text}</p>
+                      ) : (
+                        <FormattedMessage text={msg.text} streaming={msg.streaming} />
+                      )}
+
+                      {showAiActions && (
+                        <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center gap-2 flex-wrap">
+                          {msg.mode !== "EXAM_TRICK" ? (
+                            <button
+                              type="button"
+                              disabled={loading}
+                              onClick={() => {
+                                setMode("EXAM_TRICK");
+                                sendDoubt(
+                                  `Exam shortcut for: ${msg.sourceQuestion}`,
+                                  "EXAM_TRICK"
+                                );
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-[11px] font-bold transition-colors"
+                            >
+                              ⚡ Exam Shortcut
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={loading}
+                              onClick={() => {
+                                setMode("CONCEPT");
+                                sendDoubt(
+                                  `Explain full concept for: ${msg.sourceQuestion}`,
+                                  "CONCEPT"
+                                );
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition-colors"
+                            >
+                              Full Concept
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => openEscalateDrawer(msg.sourceQuestion, msg.text)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition-colors"
+                          >
+                            Send to Teacher →
+                          </button>
+                        </div>
+                      )}
 
                       {msg.escalated && (
                         <button
@@ -407,9 +721,9 @@ export function FloatingAiBuddy() {
                             setOpen(false);
                             router.push("/dashboard/doubts");
                           }}
-                          className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                          className="mt-3 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-xs"
                         >
-                          <span>Open Faculty Doubt Queue →</span>
+                          <span>View in Doubt Desk →</span>
                         </button>
                       )}
                     </div>
@@ -418,17 +732,19 @@ export function FloatingAiBuddy() {
                 );
               })}
 
-              {messages.length <= 2 && !loading && (
+              {messages.length <= 2 && !loading && !escalateOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
+                  key={mode}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.18 }}
                   className="pt-2 space-y-2"
                 >
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
-                    Try asking right now
+                    {mode === "EXAM_TRICK"
+                      ? "⚡ Try an Exam Shortcut"
+                      : "Try asking right now"}
                   </p>
-                  {STARTER_CHIPS.map((chip) => (
+                  {activeStarterChips.map((chip) => (
                     <motion.button
                       key={chip}
                       type="button"
@@ -437,8 +753,14 @@ export function FloatingAiBuddy() {
                       className="w-full text-left px-4 py-3 rounded-2xl bg-white dark:bg-[#171B2A] hover:border-indigo-400 border border-slate-200/90 dark:border-white/10 shadow-xs flex items-center justify-between gap-3 transition-colors"
                     >
                       <span className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">
-                        <span className="w-5 h-5 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-[11px] font-extrabold shrink-0">
-                          ✓
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                            mode === "EXAM_TRICK"
+                              ? "bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                              : "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300"
+                          }`}
+                        >
+                          {mode === "EXAM_TRICK" ? "⚡" : "✓"}
                         </span>
                         <span>{chip}</span>
                       </span>
@@ -459,32 +781,175 @@ export function FloatingAiBuddy() {
               )}
             </div>
 
-            <div className="relative z-10 shrink-0 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/10 px-3 sm:px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">
-              <div className="max-w-2xl mx-auto space-y-2.5">
-                <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
-                  {(
-                    [
-                      { id: "CONCEPT", label: "Academic Concept" },
-                      { id: "EXAM_TRICK", label: "Exam Shortcut" },
-                      { id: "FACULTY", label: "Escalate to Teacher" },
-                    ] as const
-                  ).map((m) => {
-                    const active = mode === m.id;
-                    return (
+            {/* INLINE FACULTY ESCALATION DRAWER */}
+            <AnimatePresence>
+              {escalateOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 24 }}
+                  className="relative z-20 shrink-0 bg-white dark:bg-[#161925] border-t-2 border-indigo-500/40 px-4 py-4 shadow-[0_-12px_36px_rgba(15,23,42,0.14)]"
+                >
+                  <div className="max-w-2xl mx-auto space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                          Direct Faculty Doubt Ticket
+                        </span>
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Escalate to Your Teacher
+                        </h3>
+                      </div>
                       <button
-                        key={m.id}
                         type="button"
-                        onClick={() => setMode(m.id)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
-                          active
-                            ? "bg-indigo-600 text-white shadow-xs"
-                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                        }`}
+                        onClick={() => setEscalateOpen(false)}
+                        className="w-7 h-7 rounded-full bg-slate-100 dark:bg-white/10 text-xs font-bold text-slate-600 dark:text-slate-300"
                       >
-                        {m.label}
+                        ✕
                       </button>
-                    );
-                  })}
+                    </div>
+
+                    {cohortsLoaded && cohorts.length === 0 ? (
+                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+                        <span>Enroll in a subject first to assign a professor.</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            router.push("/dashboard/catalog");
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold shrink-0"
+                        >
+                          Catalog →
+                        </button>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                          Send To (Subject &amp; Professor)
+                        </label>
+                        <select
+                          value={selectedCohortKey}
+                          onChange={(e) => setSelectedCohortKey(e.target.value)}
+                          className="w-full rounded-xl bg-slate-50 dark:bg-[#0B0D14] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                        >
+                          {cohorts.map((c, i) => (
+                            <option key={i} value={`${c.subjectId}:::${c.teacherId}`}>
+                              {c.subjectName} — Prof. {c.teacherName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <input
+                      type="text"
+                      value={escalateTitle}
+                      onChange={(e) => setEscalateTitle(e.target.value)}
+                      placeholder="Short doubt title..."
+                      className="w-full rounded-xl bg-slate-50 dark:bg-[#0B0D14] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                    />
+
+                    <textarea
+                      value={escalateDesc}
+                      onChange={(e) => setEscalateDesc(e.target.value)}
+                      rows={2}
+                      placeholder="Describe what you want your teacher to explain..."
+                      className="w-full rounded-xl bg-slate-50 dark:bg-[#0B0D14] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs text-slate-900 dark:text-white resize-none focus:outline-none focus:border-indigo-500"
+                    />
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEscalateOpen(false)}
+                        className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-xs font-bold text-slate-600 dark:text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          escalating ||
+                          !escalateDesc.trim() ||
+                          (cohortsLoaded && cohorts.length === 0)
+                        }
+                        onClick={submitFacultyEscalation}
+                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs font-extrabold shadow-sm"
+                      >
+                        {escalating ? "Creating Ticket..." : "Send to Faculty Desk →"}
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Bottom Mode Bar & Composer */}
+            <div className="relative z-10 shrink-0 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/10 px-3 sm:px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">
+              <div className="max-w-2xl mx-auto space-y-2">
+                {!loading &&
+                  !escalateOpen &&
+                  lastUserMsg &&
+                  lastAiMsg &&
+                  lastAiMsg.mode !== mode &&
+                  mode !== "FACULTY" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendDoubt(
+                          mode === "EXAM_TRICK"
+                            ? `Give an exam shortcut for: ${lastUserMsg.text}`
+                            : `Explain the full concept for: ${lastUserMsg.text}`,
+                          mode
+                        )
+                      }
+                      className="w-full text-left px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate">
+                        {mode === "EXAM_TRICK"
+                          ? `⚡ Get Exam Shortcut for "${lastUserMsg.text}"`
+                          : `Explain "${lastUserMsg.text}" as Academic Concept`}
+                      </span>
+                      <span className="shrink-0">Go →</span>
+                    </button>
+                  )}
+
+                <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => handleModeButtonClick("CONCEPT")}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                      mode === "CONCEPT" && !escalateOpen
+                        ? "bg-indigo-600 text-white shadow-xs"
+                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    Academic Concept
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleModeButtonClick("EXAM_TRICK")}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                      mode === "EXAM_TRICK" && !escalateOpen
+                        ? "bg-amber-500 text-white shadow-xs"
+                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    ⚡ Exam Shortcut
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleModeButtonClick("FACULTY")}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                      escalateOpen
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    Escalate to Teacher
+                  </button>
                 </div>
 
                 <form
@@ -499,20 +964,37 @@ export function FloatingAiBuddy() {
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder='Try "Explain Nernst equation" or "I need notes"...'
+                    placeholder={inputPlaceholder}
                     className="flex-1 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-[#0B0D14] border border-slate-200/80 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
                   />
-                  <motion.button
-                    type="submit"
-                    whileTap={{ scale: 0.92 }}
-                    disabled={loading || !input.trim()}
-                    className="w-11 h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white flex items-center justify-center shadow-md shadow-indigo-600/25 shrink-0"
-                    aria-label="Send doubt"
-                  >
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 5l7 7-7 7" />
-                    </svg>
-                  </motion.button>
+
+                  {loading ? (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleStopStream}
+                      className="w-11 h-11 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-md shrink-0"
+                      aria-label="Stop generating"
+                    >
+                      <span className="w-3.5 h-3.5 rounded-xs bg-white" />
+                    </motion.button>
+                  ) : (
+                    <motion.button
+                      type="submit"
+                      whileTap={{ scale: 0.92 }}
+                      disabled={!input.trim()}
+                      className={`w-11 h-11 rounded-2xl disabled:opacity-40 text-white flex items-center justify-center shadow-md shrink-0 ${
+                        mode === "EXAM_TRICK"
+                          ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/25"
+                          : "bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/25"
+                      }`}
+                      aria-label="Send doubt"
+                    >
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 5l7 7-7 7" />
+                      </svg>
+                    </motion.button>
+                  )}
                 </form>
               </div>
             </div>
