@@ -114,19 +114,20 @@ export function FloatingAiBuddy() {
     setInput("");
     setLoading(true);
 
-    // Format prompt subtly so backend triage routes Faculty mode reliably
-    const payloadQuestion =
-      activeMode === "FACULTY"
-        ? `Complex assignment review requested for faculty: ${cleanQ}`
-        : activeMode === "EXAM_TRICK"
-        ? `Exam shortcut for: ${cleanQ}`
-        : cleanQ;
+    const recentHistory = messages
+      .filter((m) => !m.id.startsWith("welcome-"))
+      .slice(-6)
+      .map((m) => ({ sender: m.sender, text: m.text }));
 
     try {
       const res = await fetch("/api/ai/doubt-triage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: payloadQuestion }),
+        body: JSON.stringify({
+          question: cleanQ,
+          mode: activeMode,
+          history: recentHistory,
+        }),
       });
       const data = await res.json();
 
