@@ -2,11 +2,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
+import { buildPersonalizedAiContext } from "@/lib/guruai-context";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const FALLBACK_SECRETS = ["gurucool_super_secret_key_2026", "fallback_secret"];
+
+type GuruAiMode =
+  | "CONCEPT"
+  | "EXAM_TRICK"
+  | "FACULTY"
+  | "TEACHER_COPILOT"
+  | "TEACHER_DOUBT_DRAFT"
+  | "TEACHER_CLASS_PULSE";
 
 interface ProviderTarget {
   name: string;
@@ -97,40 +106,52 @@ async function logAiResolution(data: {
 }
 
 function buildProviderChain(): ProviderTarget[] {
-  const providers: ProviderTarget[] = [];
+  const cloudProviders: ProviderTarget[] = [];
+  const localProviders: ProviderTarget[] = [];
 
-  // 1. Primary 24/7 Cloud GPU: Cloudflare Workers AI (FP8-Fast 70B + 8B instant backup)
+  // 1. Primary 24/7 Cloud Ladder: Cloudflare Workers AI (Benchmarked ~0.5-1.3s)
   const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (cfAccountId && cfToken) {
     const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`;
-    const cfPrimaryModel =
-      process.env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-    const cfFallbackModel = "@cf/meta/llama-3.1-8b-instruct-fast";
+    const cfHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${cfToken}`,
+    };
 
-    providers.push({
-      name: "cloudflare-primary",
+    const primaryModel =
+      process.env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+    const secondaryModel = "@cf/meta/llama-4-scout-17b-16e-instruct";
+    const fastFallbackModel = "@cf/meta/llama-3.1-8b-instruct-fast";
+
+    cloudProviders.push({
+      name: "cloudflare-llama33-70b",
       kind: "openai",
       url: cfUrl,
-      model: cfPrimaryModel,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfToken}`,
-      },
-      connectTimeoutMs: 15000,
+      model: primaryModel,
+      headers: cfHeaders,
+      connectTimeoutMs: 10000,
     });
 
-    if (cfPrimaryModel !== cfFallbackModel) {
-      providers.push({
-        name: "cloudflare-fast",
+    if (primaryModel !== secondaryModel) {
+      cloudProviders.push({
+        name: "cloudflare-llama4-scout",
         kind: "openai",
         url: cfUrl,
-        model: cfFallbackModel,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cfToken}`,
-        },
-        connectTimeoutMs: 12000,
+        model: secondaryModel,
+        headers: cfHeaders,
+        connectTimeoutMs: 10000,
+      });
+    }
+
+    if (primaryModel !== fastFallbackModel) {
+      cloudProviders.push({
+        name: "cloudflare-llama31-8b",
+        kind: "openai",
+        url: cfUrl,
+        model: fastFallbackModel,
+        headers: cfHeaders,
+        connectTimeoutMs: 8000,
       });
     }
   }
@@ -138,7 +159,7 @@ function buildProviderChain(): ProviderTarget[] {
   // 2. Groq Cloud Failover (if configured)
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey) {
-    providers.push({
+    cloudProviders.push({
       name: "groq",
       kind: "openai",
       url: "https://api.groq.com/openai/v1/chat/completions",
@@ -147,14 +168,14 @@ function buildProviderChain(): ProviderTarget[] {
         "Content-Type": "application/json",
         Authorization: `Bearer ${groqKey}`,
       },
-      connectTimeoutMs: 12000,
+      connectTimeoutMs: 9000,
     });
   }
 
   // 3. OpenRouter Failover (if configured)
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
   if (openRouterKey) {
-    providers.push({
+    cloudProviders.push({
       name: "openrouter",
       kind: "openai",
       url: "https://openrouter.ai/api/v1/chat/completions",
@@ -165,11 +186,11 @@ function buildProviderChain(): ProviderTarget[] {
         "HTTP-Referer": "https://gurucool-lms.vercel.app",
         "X-Title": "GuruCool GuruAI",
       },
-      connectTimeoutMs: 15000,
+      connectTimeoutMs: 12000,
     });
   }
 
-  // 4. Optional Custom Self-Hosted GPU Server
+  // 4. Optional Dedicated Self-Hosted GPU Server
   const customBaseUrl = process.env.GURUAI_BASE_URL?.trim();
   if (customBaseUrl) {
     const cleanBase = customBaseUrl.replace(/\/+$/, "");
@@ -177,45 +198,149 @@ function buildProviderChain(): ProviderTarget[] {
     if (process.env.GURUAI_API_KEY?.trim()) {
       headers["Authorization"] = `Bearer ${process.env.GURUAI_API_KEY.trim()}`;
     }
-    providers.push({
+    cloudProviders.push({
       name: "custom-gpu",
       kind: "openai",
       url: cleanBase.endsWith("/chat/completions") ? cleanBase : `${cleanBase}/chat/completions`,
       model: process.env.GURUAI_CUSTOM_MODEL?.trim() || "gurucool-mentor",
       headers,
-      connectTimeoutMs: 18000,
+      connectTimeoutMs: 15000,
     });
   }
 
-  // 5. Optional Local Laptop Ollama Tunnel
+  // 5. Laptop Ollama Backup (automatic fallback, or Tier 1 if GURUAI_FORCE_LOCAL=true)
   const ollamaBaseUrl = process.env.GURUAI_OLLAMA_URL?.trim();
   if (ollamaBaseUrl) {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (process.env.GURUAI_AUTH_TOKEN?.trim()) {
       headers["Authorization"] = `Bearer ${process.env.GURUAI_AUTH_TOKEN.trim()}`;
     }
-    providers.push({
-      name: "ollama-local",
+    localProviders.push({
+      name: "ollama-laptop-backup",
       kind: "ollama",
       url: `${ollamaBaseUrl.replace(/\/+$/, "")}/api/chat`,
       model: process.env.GURUAI_MODEL?.trim() || "gurucool-mentor",
       headers,
-      connectTimeoutMs: 20000,
+      connectTimeoutMs: 15000,
     });
   }
 
-  return providers;
+  const forceLocal = process.env.GURUAI_FORCE_LOCAL?.toLowerCase() === "true";
+  return forceLocal ? [...localProviders, ...cloudProviders] : [...cloudProviders, ...localProviders];
+}
+
+function buildSystemPrompt(
+  ctx: Awaited<ReturnType<typeof buildPersonalizedAiContext>>,
+  mode: GuruAiMode
+): string {
+  const sharedRules = [
+    "NEVER dump raw database dumps or awkwardly list the user's profile back to them—weave their details naturally ONLY when helpful.",
+    "Match the user's language (English or Hinglish). Never fabricate grades, attendance, or syllabus facts not present in the LIVE DATABASE DOSSIER below.",
+    "Use crisp Markdown (**bold**, bullets, short steps) designed for fast reading on a mobile phone.",
+  ].join("\n");
+
+  if (ctx.role === "TEACHER") {
+    let modeBlock = "";
+    if (mode === "TEACHER_DOUBT_DRAFT") {
+      modeBlock = [
+        `You are GuruAI Faculty Co-Pilot in DRAFT DOUBT REPLY mode assisting Prof. ${ctx.firstName}.`,
+        "Write clear, empathetic, copy-paste-ready explanations for student doubts listed in the dossier (or any topic the teacher asks about).",
+        "Structure: **Direct Explanation** (2-4 crisp steps) + **Key Formula / Concept** + **1 Quick Check Question** to confirm the student understood.",
+      ].join("\n");
+    } else if (mode === "TEACHER_CLASS_PULSE") {
+      modeBlock = [
+        `You are GuruAI Faculty Co-Pilot in CLASS PULSE & ANALYTICS mode assisting Prof. ${ctx.firstName}.`,
+        "Analyze the teacher's live student rosters, quiz scores, ungraded submissions, open doubts, and live classes from the dossier.",
+        "Highlight who needs extra support, what doubts are urgent, and give 2-3 actionable next steps.",
+      ].join("\n");
+    } else {
+      modeBlock = [
+        `You are GuruAI Faculty Co-Pilot in LESSON & QUIZ STUDIO mode assisting Prof. ${ctx.firstName} on GuruCool (by House of GnOvATech).`,
+        "Help design sharp lecture outlines, board/JEE/NEET/B.Tech quiz MCQs (with answer keys & explanations), assignment prompts, and intuitive analogies.",
+        "If the professor just greets you, reply warmly in 1-2 lines and mention 1 quick live stat (like open doubts or pending grading) if relevant.",
+      ].join("\n");
+    }
+
+    return `${modeBlock}\n\n${sharedRules}\n\n=== LIVE FACULTY DATABASE DOSSIER ===\n${ctx.summaryBlock}`;
+  }
+
+  // STUDENT MODES
+  if (mode === "EXAM_TRICK") {
+    return [
+      `You are GuruAI in EXAM SHORTCUT mode on GuruCool (by House of GnOvATech) mentoring ${ctx.firstName}.`,
+      "Tailor tricks to the student's target exam and level from the dossier. Help with ANY academic chapter, even if not enrolled.",
+      "Skip filler intros. Format strictly as a rapid exam cheat card:",
+      "**Shortcut / Formula:** (1 crisp line)",
+      "**Memory Trick:** (1-line mnemonic or pattern)",
+      "**Exam Trap to Avoid:** (1 common mistake students lose marks on)",
+      "Keep under 125 words unless they ask for a worked numerical.",
+      "",
+      sharedRules,
+      "",
+      "=== LIVE STUDENT DATABASE DOSSIER ===",
+      ctx.summaryBlock,
+    ].join("\n");
+  }
+
+  return [
+    `You are GuruAI, ${ctx.firstName}'s deeply personalized 24/7 academic companion on GuruCool (by House of GnOvATech).`,
+    "Adapt your depth, examples, and tone to the student's target exam, learning style, enrolled subjects, and recent quiz/assignment performance in the dossier.",
+    "Help with ANY academic chapter (CBSE/ICSE/Boards, JEE, NEET, Biology, B.Tech, GATE), even if they aren't enrolled in it.",
+    "If RELEVANT FACULTY SYLLABUS NOTES appear in the dossier and match the question, align your explanation with their professor's notes.",
+    "Skip long filler intros. For concept doubts, format cleanly:",
+    "**Core Idea:** (1 clear sentence)",
+    "**Step-by-Step Breakdown:** (2-4 sharp bullets with formulas)",
+    "**Quick Example / Practice Check:** (1 concise example)",
+    "If they ask about their grades, pending assignments, study plan, or weak spots, answer accurately from their LIVE STUDENT DATABASE DOSSIER.",
+    "If they just greet you, reply warmly in 1-2 lines and invite their doubt.",
+    "",
+    sharedRules,
+    "",
+    "=== LIVE STUDENT DATABASE DOSSIER ===",
+    ctx.summaryBlock,
+  ].join("\n");
 }
 
 export async function POST(req: Request) {
   try {
+    const body = await req.json();
+    const {
+      question,
+      title,
+      subjectId,
+      teacherId,
+      aiContext,
+      portalRole = "STUDENT",
+      mode = "CONCEPT",
+      history = [],
+      stream = true,
+    } = body as {
+      question?: string;
+      title?: string;
+      subjectId?: string;
+      teacherId?: string;
+      aiContext?: string;
+      portalRole?: "STUDENT" | "TEACHER";
+      mode?: GuruAiMode;
+      history?: { sender: "ai" | "user"; text: string }[];
+      stream?: boolean;
+    };
+
     const cookieStore = await cookies();
-    const token =
-      cookieStore.get("token_student")?.value ||
+    const studentToken = cookieStore.get("token_student")?.value;
+    const teacherToken = cookieStore.get("token_teacher")?.value;
+    const legacyToken =
       cookieStore.get("auth_token")?.value ||
-      cookieStore.get("token_teacher")?.value ||
       cookieStore.get("token")?.value ||
       cookieStore.get("student_token")?.value;
+
+    const preferredRole: "STUDENT" | "TEACHER" =
+      portalRole === "TEACHER" ? "TEACHER" : "STUDENT";
+
+    const token =
+      preferredRole === "TEACHER"
+        ? teacherToken || legacyToken || studentToken
+        : studentToken || legacyToken || teacherToken;
 
     if (!token) {
       return NextResponse.json({ error: "Please sign in to chat with GuruAI." }, { status: 401 });
@@ -226,27 +351,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Session expired. Please sign in again." }, { status: 401 });
     }
 
-    const studentId = session.userId;
-    const body = await req.json();
-    const {
-      question,
-      title,
-      subjectId,
-      teacherId,
-      aiContext,
-      mode = "CONCEPT",
-      history = [],
-      stream = true,
-    } = body as {
-      question?: string;
-      title?: string;
-      subjectId?: string;
-      teacherId?: string;
-      aiContext?: string;
-      mode?: "CONCEPT" | "EXAM_TRICK" | "FACULTY";
-      history?: { sender: "ai" | "user"; text: string }[];
-      stream?: boolean;
-    };
+    const userId = session.userId;
 
     if (!question || typeof question !== "string" || !question.trim()) {
       return NextResponse.json({ error: "Question is required" }, { status: 400 });
@@ -254,16 +359,13 @@ export async function POST(req: Request) {
 
     const cleanQuestion = question.trim();
 
-    const userRecord = await prisma.user.findUnique({
-      where: { id: studentId },
-      select: { name: true },
-    });
-    const firstName = userRecord?.name?.split(" ")[0] || "Student";
+    // Build personalized Neon DB context in parallel (~80-150ms)
+    const userContext = await buildPersonalizedAiContext(userId, preferredRole, cleanQuestion);
 
     // =========================================================================
-    // MODE 3: REAL FACULTY ESCALATION -> CREATES NATIVE AcademicDoubt TICKET
+    // STUDENT FACULTY ESCALATION -> CREATES REAL NATIVE AcademicDoubt TICKET
     // =========================================================================
-    if (mode === "FACULTY") {
+    if (mode === "FACULTY" && userContext.role === "STUDENT") {
       let createdDoubt: any = null;
       let resolvedTeacherName = "your assigned faculty";
       let resolvedSubjectName = "your course";
@@ -273,7 +375,7 @@ export async function POST(req: Request) {
 
       if (!targetSubjectId || !targetTeacherId) {
         const reg = await prisma.registration.findFirst({
-          where: { studentId },
+          where: { studentId: userId },
           include: {
             subject: {
               include: {
@@ -306,7 +408,7 @@ export async function POST(req: Request) {
 
         createdDoubt = await prisma.academicDoubt.create({
           data: {
-            studentId,
+            studentId: userId,
             subjectId: targetSubjectId,
             teacherId: targetTeacherId,
             title: ticketTitle,
@@ -317,16 +419,15 @@ export async function POST(req: Request) {
       }
 
       const aiAnswer = createdDoubt
-        ? `Done, ${firstName}! I've sent your doubt **"${createdDoubt.title}"** directly to **${resolvedTeacherName}** (${resolvedSubjectName}).\n\n- **Status:** Open in Faculty Doubt Desk\n- **Next Step:** Track their solution or 1-on-1 video link inside your Doubt Desk.`
-        : `Hi ${firstName}, I logged your escalation request, but you don't have an enrolled subject with an assigned teacher yet. Enroll in a course from the **Course Catalog** to route doubts directly to faculty.`;
+        ? `Done, ${userContext.firstName}! I've sent your doubt **"${createdDoubt.title}"** directly to **${resolvedTeacherName}** (${resolvedSubjectName}).\n\n- **Status:** Open in Faculty Doubt Desk\n- **Next Step:** Track their solution or 1-on-1 video link inside your Doubt Desk.`
+        : `Hi ${userContext.firstName}, you don't have an enrolled subject with an assigned teacher yet. Enroll in a course from the **Course Catalog** to send doubts directly to faculty.`;
 
-      const status = "ESCALATED_TO_FACULTY";
       await logAiResolution({
-        studentId,
+        studentId: userId,
         subjectId: targetSubjectId,
         question: cleanQuestion,
         aiAnswer,
-        status,
+        status: "ESCALATED_TO_FACULTY",
       });
 
       return NextResponse.json({
@@ -335,46 +436,27 @@ export async function POST(req: Request) {
         teacherName: resolvedTeacherName,
         subjectName: resolvedSubjectName,
         aiAnswer,
-        status,
+        status: "ESCALATED_TO_FACULTY",
         mode: "FACULTY",
+        contextTag: userContext.contextTag,
       });
     }
 
     // =========================================================================
-    // MODE 1 (CONCEPT) & MODE 2 (EXAM_TRICK) -> 24/7 MULTI-PROVIDER FAILOVER
+    // 24/7 MULTI-PROVIDER STREAMING ENGINE WITH LAPTOP BACKUP
     // =========================================================================
     const providers = buildProviderChain();
     if (providers.length === 0) {
       return NextResponse.json(
         {
           error:
-            "GuruAI cloud keys are not configured yet. Add CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN in Vercel Environment Variables.",
+            "GuruAI engines are not configured. Set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (or GURUAI_OLLAMA_URL for laptop backup) in Vercel.",
         },
         { status: 503 }
       );
     }
 
-    const isExamTrick = mode === "EXAM_TRICK";
-
-    const systemPrompt = isExamTrick
-      ? [
-          `You are GuruAI in EXAM SHORTCUT mode on GuruCool (by House of GnOvATech) helping ${firstName}.`,
-          "Help with any Indian Boards, JEE, NEET, Biology, B.Tech, or GATE chapter—even if not enrolled.",
-          "Skip filler intros. Format strictly as a crisp mobile cheat card:",
-          "**Shortcut / Formula:** (1 crisp line)",
-          "**Memory Trick:** (1-line mnemonic or mental pattern)",
-          "**Exam Trap to Avoid:** (1 common mistake students make)",
-          "Match the student's language (English or Hinglish). Stay under 110 words.",
-        ].join("\n")
-      : [
-          `You are GuruAI in ACADEMIC CONCEPT mode on GuruCool (by House of GnOvATech) helping ${firstName}.`,
-          "Help with any Indian Boards, JEE, NEET, Biology, B.Tech, or GATE chapter—even if not enrolled.",
-          "Skip long filler intros. Format clearly for a mobile screen:",
-          "**Core Idea:** (1 clear sentence)",
-          "**Key Steps / Formula:** (2-4 crisp bullet points)",
-          "**Quick Example:** (1 concise solved example)",
-          "If the student just greets you, reply warmly in 1-2 lines and offer a starter problem. Match their language (English or Hinglish).",
-        ].join("\n");
+    const systemPrompt = buildSystemPrompt(userContext, mode);
 
     const trimmedHistory = Array.isArray(history)
       ? history
@@ -382,7 +464,7 @@ export async function POST(req: Request) {
           .filter((m) => m && typeof m.text === "string" && m.text.trim())
           .map((m) => ({
             role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
-            content: m.text.trim().slice(0, 500),
+            content: m.text.trim().slice(0, 550),
           }))
       : [];
 
@@ -391,6 +473,9 @@ export async function POST(req: Request) {
       ...trimmedHistory,
       { role: "user", content: cleanQuestion },
     ];
+
+    const isFastShortcut = mode === "EXAM_TRICK";
+    const maxTokens = isFastShortcut ? 260 : userContext.role === "TEACHER" ? 650 : 520;
 
     let activeProvider: ProviderTarget | null = null;
     let activeResponse: Response | null = null;
@@ -407,8 +492,8 @@ export async function POST(req: Request) {
                 model: provider.model,
                 messages: chatMessages,
                 stream: Boolean(stream),
-                temperature: isExamTrick ? 0.25 : 0.35,
-                max_tokens: isExamTrick ? 260 : 480,
+                temperature: isFastShortcut ? 0.22 : 0.32,
+                max_tokens: maxTokens,
               }
             : {
                 model: provider.model,
@@ -416,9 +501,9 @@ export async function POST(req: Request) {
                 stream: Boolean(stream),
                 keep_alive: "30m",
                 options: {
-                  temperature: isExamTrick ? 0.25 : 0.35,
+                  temperature: isFastShortcut ? 0.22 : 0.32,
                   num_ctx: 2048,
-                  num_predict: isExamTrick ? 200 : 320,
+                  num_predict: Math.min(maxTokens, 360),
                 },
               };
 
@@ -429,7 +514,6 @@ export async function POST(req: Request) {
           body: JSON.stringify(requestBody),
         });
 
-        // Clear the connect timeout immediately once HTTP headers arrive
         clearTimeout(connectTimer);
 
         if (res.ok && (!stream || res.body)) {
@@ -441,8 +525,8 @@ export async function POST(req: Request) {
 
         const errSnippet = await res.text().catch(() => "");
         console.warn(
-          `GuruAI failover: ${provider.name} returned HTTP ${res.status}`,
-          errSnippet.slice(0, 180)
+          `GuruAI failover: ${provider.name} HTTP ${res.status}`,
+          errSnippet.slice(0, 160)
         );
       } catch (err: any) {
         clearTimeout(connectTimer);
@@ -454,15 +538,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "All configured GuruAI cloud engines are temporarily busy. Please try again in a few seconds or tap Escalate to Teacher.",
+            "All GuruAI engines are temporarily busy. Please try again in a few seconds.",
         },
         { status: 503 }
       );
     }
 
-    // =========================================================================
-    // LIVE NDJSON TOKEN STREAM WITH SLIDING IDLE WATCHDOG (Never cuts off mid-reply)
-    // =========================================================================
+    // LIVE NDJSON TOKEN STREAM WITH SLIDING IDLE WATCHDOG
     if (stream && activeResponse.body) {
       const providerRef = activeProvider;
       const controllerRef = activeController;
@@ -476,6 +558,17 @@ export async function POST(req: Request) {
           let buffer = "";
           let fullAnswer = "";
           let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+          // Emit personalized metadata immediately so header badge updates live
+          streamController.enqueue(
+            encoder.encode(
+              JSON.stringify({
+                type: "meta",
+                contextTag: userContext.contextTag,
+                provider: providerRef.name,
+              }) + "\n"
+            )
+          );
 
           const resetIdleTimer = () => {
             if (idleTimer) clearTimeout(idleTimer);
@@ -514,7 +607,7 @@ export async function POST(req: Request) {
                   emitRawDelta(delta);
                 }
               } catch {
-                // Ignore non-JSON SSE keepalives
+                // Ignore non-JSON SSE comments
               }
             } else {
               try {
@@ -560,20 +653,21 @@ export async function POST(req: Request) {
 
             const cleaned = cleanModelOutput(fullAnswer);
             await logAiResolution({
-              studentId,
+              studentId: userId,
               subjectId: subjectId || null,
               question: cleanQuestion,
               aiAnswer: cleaned || "Streamed response",
-              status: "RESOLVED_BY_AI",
+              status: userContext.role === "TEACHER" ? "TEACHER_COPILOT" : "RESOLVED_BY_AI",
             });
 
             streamController.enqueue(
               encoder.encode(
                 JSON.stringify({
                   type: "done",
-                  status: "RESOLVED_BY_AI",
+                  status: userContext.role === "TEACHER" ? "TEACHER_COPILOT" : "RESOLVED_BY_AI",
                   mode,
                   provider: providerRef.name,
+                  contextTag: userContext.contextTag,
                 }) + "\n"
               )
             );
@@ -616,22 +710,23 @@ export async function POST(req: Request) {
         : data?.message?.content || "";
     const aiAnswer =
       cleanModelOutput(rawContent) ||
-      `Hi ${firstName}! Share your exact question or chapter and I'll break it down step by step.`;
+      `Hi ${userContext.firstName}! How can I help you right now?`;
 
     await logAiResolution({
-      studentId,
+      studentId: userId,
       subjectId: subjectId || null,
       question: cleanQuestion,
       aiAnswer,
-      status: "RESOLVED_BY_AI",
+      status: userContext.role === "TEACHER" ? "TEACHER_COPILOT" : "RESOLVED_BY_AI",
     });
 
     return NextResponse.json({
       success: true,
       aiAnswer,
-      status: "RESOLVED_BY_AI",
+      status: userContext.role === "TEACHER" ? "TEACHER_COPILOT" : "RESOLVED_BY_AI",
       mode,
       provider: activeProvider.name,
+      contextTag: userContext.contextTag,
     });
   } catch (error: any) {
     console.error("AI Triage Error:", error);

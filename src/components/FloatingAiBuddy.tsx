@@ -4,7 +4,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
-type BuddyMode = "CONCEPT" | "EXAM_TRICK" | "FACULTY";
+type BuddyMode =
+  | "CONCEPT"
+  | "EXAM_TRICK"
+  | "FACULTY"
+  | "TEACHER_COPILOT"
+  | "TEACHER_DOUBT_DRAFT"
+  | "TEACHER_CLASS_PULSE";
 
 interface EnrolledCohort {
   subjectId: string;
@@ -25,16 +31,34 @@ interface ChatMessage {
   streaming?: boolean;
 }
 
-const CONCEPT_CHIPS = [
-  "Explain the Nernst equation in plain English",
-  "Difference between mitosis and meiosis",
-  "Summarize 1st & 2nd Laws of Thermodynamics",
+const STUDENT_CONCEPT_CHIPS = [
+  "Analyze my weak spots & build today's study plan",
+  "Explain the Nernst equation with a quick example",
+  "Summarize my pending assignments & upcoming classes",
 ];
 
-const SHORTCUT_CHIPS = [
+const STUDENT_SHORTCUT_CHIPS = [
   "Nernst equation 298K fast exam shortcut",
   "Mitosis vs Meiosis 10-second mnemonic",
-  "Thermodynamics sign convention cheat card",
+  "Differentiation chain rule rapid cheat card",
+];
+
+const TEACHER_COPILOT_CHIPS = [
+  "Give me a live pulse of my classes, open doubts & pending grading",
+  "Draft crisp answers for my open student doubts",
+  "Create a 5-question MCQ quiz with answer key for my subject",
+];
+
+const TEACHER_DOUBT_CHIPS = [
+  "Draft a clear reply to my latest open student doubt",
+  "Suggest a 1-on-1 breakdown plan for struggling students",
+  "Give a simple real-world analogy for a tough chapter",
+];
+
+const TEACHER_PULSE_CHIPS = [
+  "Which of my students need extra support based on quiz scores?",
+  "List all ungraded assignment submissions waiting for me",
+  "Prepare a 45-minute agenda for my next live class",
 ];
 
 function nowTime() {
@@ -75,7 +99,6 @@ function FormattedMessage({ text, streaming }: { text: string; streaming?: boole
 
         if (!line) return <div key={idx} className="h-1" />;
 
-        // Heading line (## or ###)
         if (/^#{1,3}\s+/.test(line)) {
           const heading = line.replace(/^#{1,3}\s+/, "");
           return (
@@ -85,7 +108,6 @@ function FormattedMessage({ text, streaming }: { text: string; streaming?: boole
           );
         }
 
-        // Bullet line (- or *)
         if (/^[-*•]\s+/.test(line)) {
           const content = line.replace(/^[-*•]\s+/, "");
           return (
@@ -101,7 +123,6 @@ function FormattedMessage({ text, streaming }: { text: string; streaming?: boole
           );
         }
 
-        // Numbered step line (1. / 2.)
         const numMatch = line.match(/^(\d+\.)\s+(.*)$/);
         if (numMatch) {
           return (
@@ -135,13 +156,28 @@ function FormattedMessage({ text, streaming }: { text: string; streaming?: boole
 export function FloatingAiBuddy() {
   const pathname = usePathname();
   const router = useRouter();
+
+  const isTeacherPortal = Boolean(pathname?.startsWith("/teacher"));
+  const isStudentPortal = Boolean(pathname?.startsWith("/dashboard"));
+  const portalRole: "TEACHER" | "STUDENT" = isTeacherPortal ? "TEACHER" : "STUDENT";
+
+  const isHiddenRoute =
+    pathname?.startsWith("/dashboard/forum") ||
+    pathname?.startsWith("/dashboard/profile") ||
+    pathname?.startsWith("/teacher/resolution-center") ||
+    pathname?.startsWith("/teacher/profile");
+
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<BuddyMode>("CONCEPT");
+  const [mode, setMode] = useState<BuddyMode>(
+    isTeacherPortal ? "TEACHER_COPILOT" : "CONCEPT"
+  );
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [contextTag, setContextTag] = useState<string>("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Real Faculty Escalation Drawer state
+  // Student Faculty Escalation Drawer state
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [cohorts, setCohorts] = useState<EnrolledCohort[]>([]);
   const [cohortsLoaded, setCohortsLoaded] = useState(false);
@@ -154,10 +190,19 @@ export function FloatingAiBuddy() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const prevRoleRef = useRef<"TEACHER" | "STUDENT">(portalRole);
 
-  const isStudentPortal = pathname?.startsWith("/dashboard");
-  const isHiddenRoute =
-    pathname?.startsWith("/dashboard/forum") || pathname?.startsWith("/dashboard/profile");
+  // Reset chat cleanly if switching between Student & Teacher portals
+  useEffect(() => {
+    if (prevRoleRef.current !== portalRole) {
+      prevRoleRef.current = portalRole;
+      abortRef.current?.abort();
+      setMessages([]);
+      setEscalateOpen(false);
+      setContextTag("");
+      setMode(portalRole === "TEACHER" ? "TEACHER_COPILOT" : "CONCEPT");
+    }
+  }, [portalRole]);
 
   useEffect(() => {
     const onOpenBuddy = (e: Event) => {
@@ -165,34 +210,51 @@ export function FloatingAiBuddy() {
       setOpen(true);
       if (detail?.prompt && typeof detail.prompt === "string") {
         setTimeout(() => {
-          sendDoubt(detail.prompt, "CONCEPT");
+          sendDoubt(detail.prompt, portalRole === "TEACHER" ? "TEACHER_COPILOT" : "CONCEPT");
         }, 180);
       }
     };
     window.addEventListener("open-guru-ai", onOpenBuddy);
     return () => window.removeEventListener("open-guru-ai", onOpenBuddy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [portalRole]);
 
   useEffect(() => {
     if (open && messages.length === 0) {
       const t = nowTime();
-      setMessages([
-        {
-          id: "welcome-1",
-          sender: "ai",
-          text: "Hey there! Welcome to **GuruAI**.",
-          time: t,
-        },
-        {
-          id: "welcome-2",
-          sender: "ai",
-          text: "Pick **Academic Concept** for step-by-step clarity, **Exam Shortcut** for fast cheat cards, or **Escalate to Teacher** to send any doubt straight to your faculty desk.",
-          time: t,
-        },
-      ]);
+      if (isTeacherPortal) {
+        setMessages([
+          {
+            id: "welcome-1",
+            sender: "ai",
+            text: "Welcome back, Professor! **GuruAI Faculty Co-Pilot** is synced with your classes.",
+            time: t,
+          },
+          {
+            id: "welcome-2",
+            sender: "ai",
+            text: "I have live access to your **student rosters, quiz analytics, ungraded submissions, and open doubts**. Ask me to draft doubt replies, build MCQs, or spot students who need help.",
+            time: t,
+          },
+        ]);
+      } else {
+        setMessages([
+          {
+            id: "welcome-1",
+            sender: "ai",
+            text: "Hey there! Welcome to **GuruAI**.",
+            time: t,
+          },
+          {
+            id: "welcome-2",
+            sender: "ai",
+            text: "I'm personalized to your **profile, subjects, quiz scores, and faculty notes**. Pick **Academic Concept**, **⚡ Exam Shortcut**, or **Escalate to Teacher** anytime.",
+            time: t,
+          },
+        ]);
+      }
     }
-  }, [open, messages.length]);
+  }, [open, messages.length, isTeacherPortal]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -211,7 +273,7 @@ export function FloatingAiBuddy() {
     }
   }, [messages, loading, open, escalateOpen]);
 
-  if (!isStudentPortal) return null;
+  if (!isStudentPortal && !isTeacherPortal) return null;
 
   const loadCohorts = async () => {
     if (cohortsLoaded) return;
@@ -253,6 +315,14 @@ export function FloatingAiBuddy() {
     setMessages((prev) => prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)));
   };
 
+  const handleCopyText = async (msgId: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(msgId);
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {}
+  };
+
   const submitFacultyEscalation = async () => {
     if (!escalateDesc.trim() || escalating) return;
     setEscalating(true);
@@ -266,6 +336,7 @@ export function FloatingAiBuddy() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          portalRole: "STUDENT",
           mode: "FACULTY",
           title: escalateTitle.trim() || escalateDesc.trim().slice(0, 95),
           question: escalateDesc.trim(),
@@ -314,12 +385,27 @@ export function FloatingAiBuddy() {
     }
   };
 
+  const getBadgeLabel = (m: BuddyMode) => {
+    switch (m) {
+      case "EXAM_TRICK":
+        return "⚡ Exam Shortcut";
+      case "TEACHER_COPILOT":
+        return "Lesson & Quiz Co-Pilot";
+      case "TEACHER_DOUBT_DRAFT":
+        return "Draft Doubt Reply";
+      case "TEACHER_CLASS_PULSE":
+        return "Class Pulse Analytics";
+      default:
+        return "Academic Concept";
+    }
+  };
+
   const sendDoubt = async (rawText: string, overrideMode?: BuddyMode) => {
     const cleanQ = rawText.trim();
     if (!cleanQ || loading) return;
 
     const activeMode = overrideMode || mode;
-    if (activeMode === "FACULTY") {
+    if (!isTeacherPortal && activeMode === "FACULTY") {
       openEscalateDrawer(cleanQ);
       return;
     }
@@ -342,9 +428,7 @@ export function FloatingAiBuddy() {
     setInput("");
     setLoading(true);
 
-    const badgeLabel =
-      activeMode === "EXAM_TRICK" ? "⚡ Exam Shortcut" : "Academic Concept";
-
+    const badgeLabel = getBadgeLabel(activeMode);
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -354,6 +438,7 @@ export function FloatingAiBuddy() {
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
+          portalRole,
           question: cleanQ,
           mode: activeMode,
           history: recentHistory,
@@ -384,7 +469,9 @@ export function FloatingAiBuddy() {
             if (!trimmed) continue;
             try {
               const evt = JSON.parse(trimmed);
-              if (evt.type === "chunk" && evt.delta) {
+              if (evt.type === "meta" && evt.contextTag) {
+                setContextTag(evt.contextTag);
+              } else if (evt.type === "chunk" && evt.delta) {
                 if (!createdBubble) {
                   createdBubble = true;
                   setMessages((prev) => [
@@ -429,6 +516,7 @@ export function FloatingAiBuddy() {
                   );
                 }
               } else if (evt.type === "done") {
+                if (evt.contextTag) setContextTag(evt.contextTag);
                 setMessages((prev) =>
                   prev.map((m) =>
                     m.id === aiMsgId ? { ...m, streaming: false, time: nowTime() } : m
@@ -436,7 +524,7 @@ export function FloatingAiBuddy() {
                 );
               }
             } catch {
-              // Ignore malformed partial line
+              // Ignore partial line
             }
           }
         }
@@ -447,7 +535,7 @@ export function FloatingAiBuddy() {
             {
               id: aiMsgId,
               sender: "ai",
-              text: "I'm ready! Share your exact topic or problem.",
+              text: "I'm ready! Share your exact question or topic.",
               time: nowTime(),
               mode: activeMode,
               badge: badgeLabel,
@@ -463,6 +551,8 @@ export function FloatingAiBuddy() {
       }
 
       const data = await res.json();
+      if (data.contextTag) setContextTag(data.contextTag);
+
       if (res.ok) {
         setMessages((prev) => [
           ...prev,
@@ -511,14 +601,28 @@ export function FloatingAiBuddy() {
     .reverse()
     .find((m) => m.sender === "ai" && !m.id.startsWith("welcome-"));
 
-  const activeStarterChips = mode === "EXAM_TRICK" ? SHORTCUT_CHIPS : CONCEPT_CHIPS;
-  const inputPlaceholder =
-    mode === "EXAM_TRICK"
-      ? 'Topic for Exam Shortcut (e.g., "Nernst 298K trick")...'
-      : 'Ask any concept or doubt (e.g., "Explain mitosis")...';
+  const activeStarterChips = isTeacherPortal
+    ? mode === "TEACHER_DOUBT_DRAFT"
+      ? TEACHER_DOUBT_CHIPS
+      : mode === "TEACHER_CLASS_PULSE"
+      ? TEACHER_PULSE_CHIPS
+      : TEACHER_COPILOT_CHIPS
+    : mode === "EXAM_TRICK"
+    ? STUDENT_SHORTCUT_CHIPS
+    : STUDENT_CONCEPT_CHIPS;
+
+  const inputPlaceholder = isTeacherPortal
+    ? mode === "TEACHER_DOUBT_DRAFT"
+      ? 'Ask to draft a reply (e.g., "Reply to my latest doubt")...'
+      : mode === "TEACHER_CLASS_PULSE"
+      ? 'Ask about students (e.g., "Who needs help in quizzes?")...'
+      : 'Ask for lesson plans, MCQs, or class insights...'
+    : mode === "EXAM_TRICK"
+    ? 'Topic for Exam Shortcut (e.g., "Nernst 298K trick")...'
+    : 'Ask any concept, study plan, or doubt...';
 
   const handleModeButtonClick = (targetMode: BuddyMode) => {
-    if (targetMode === "FACULTY") {
+    if (!isTeacherPortal && targetMode === "FACULTY") {
       openEscalateDrawer();
       return;
     }
@@ -526,6 +630,10 @@ export function FloatingAiBuddy() {
     setMode(targetMode);
     setTimeout(() => inputRef.current?.focus(), 60);
   };
+
+  const orbGradient = isTeacherPortal
+    ? "from-rose-500 via-pink-600 to-indigo-600 shadow-[0_12px_32px_rgba(244,63,94,0.42)]"
+    : "from-indigo-600 via-violet-600 to-indigo-500 shadow-[0_12px_32px_rgba(79,70,229,0.45)]";
 
   return (
     <>
@@ -535,9 +643,9 @@ export function FloatingAiBuddy() {
           whileHover={{ scale: 1.06 }}
           whileTap={{ scale: 0.92 }}
           onClick={() => setOpen(true)}
-          aria-label="Open GuruAI Study Mentor"
+          aria-label={isTeacherPortal ? "Open GuruAI Faculty Co-Pilot" : "Open GuruAI Study Mentor"}
           style={{ zIndex: 85 }}
-          className="fixed bottom-[86px] right-4 sm:bottom-6 sm:right-6 flex items-center gap-2 rounded-full bg-gradient-to-tr from-indigo-600 via-violet-600 to-indigo-500 text-white p-3.5 sm:px-4 sm:py-3 shadow-[0_12px_32px_rgba(79,70,229,0.45)] border-2 border-white/80 dark:border-indigo-300/40"
+          className={`fixed bottom-[86px] right-4 sm:bottom-6 sm:right-6 flex items-center gap-2 rounded-full bg-gradient-to-tr ${orbGradient} text-white p-3.5 sm:px-4 sm:py-3 border-2 border-white/80 dark:border-indigo-300/40`}
         >
           <span className="relative flex items-center justify-center w-6 h-6">
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-indigo-600" />
@@ -550,7 +658,7 @@ export function FloatingAiBuddy() {
             </svg>
           </span>
           <span className="hidden sm:inline text-xs font-extrabold tracking-tight pr-0.5">
-            GuruAI
+            {isTeacherPortal ? "Faculty AI" : "GuruAI"}
           </span>
         </motion.button>
       )}
@@ -587,7 +695,11 @@ export function FloatingAiBuddy() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                   </svg>
                 </button>
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                <div
+                  className={`w-9 h-9 rounded-2xl bg-gradient-to-tr ${
+                    isTeacherPortal ? "from-rose-500 to-indigo-600" : "from-indigo-600 to-violet-500"
+                  } text-white flex items-center justify-center shadow-sm shrink-0`}
+                >
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
                   </svg>
@@ -595,14 +707,15 @@ export function FloatingAiBuddy() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <h2 className="text-sm sm:text-base font-extrabold tracking-tight truncate">
-                      GuruAI Mentor
+                      {isTeacherPortal ? "GuruAI Faculty Co-Pilot" : "GuruAI Mentor"}
                     </h2>
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {mode === "EXAM_TRICK"
-                      ? "⚡ Exam Shortcut Mode • Always-On Cloud"
-                      : "24/7 Cloud Tutor • Auto-escalates to faculty"}
+                    {contextTag ||
+                      (isTeacherPortal
+                        ? "Synced with your rosters, doubts & quizzes"
+                        : "Personalized to your profile, grades & syllabus")}
                   </p>
                 </div>
               </div>
@@ -646,7 +759,9 @@ export function FloatingAiBuddy() {
                     <div
                       className={`max-w-[88%] rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed shadow-xs ${
                         isUser
-                          ? "bg-indigo-600 text-white rounded-br-md"
+                          ? isTeacherPortal
+                            ? "bg-gradient-to-r from-rose-500 to-indigo-600 text-white rounded-br-md"
+                            : "bg-indigo-600 text-white rounded-br-md"
                           : "bg-white dark:bg-[#171B2A] text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 rounded-bl-md"
                       }`}
                     >
@@ -657,6 +772,8 @@ export function FloatingAiBuddy() {
                               ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300"
                               : msg.mode === "EXAM_TRICK"
                               ? "bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                              : isTeacherPortal
+                              ? "bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300"
                               : "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
                           }`}
                         >
@@ -672,45 +789,69 @@ export function FloatingAiBuddy() {
 
                       {showAiActions && (
                         <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center gap-2 flex-wrap">
-                          {msg.mode !== "EXAM_TRICK" ? (
-                            <button
-                              type="button"
-                              disabled={loading}
-                              onClick={() => {
-                                setMode("EXAM_TRICK");
-                                sendDoubt(
-                                  `Exam shortcut for: ${msg.sourceQuestion}`,
-                                  "EXAM_TRICK"
-                                );
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-[11px] font-bold transition-colors"
-                            >
-                              ⚡ Exam Shortcut
-                            </button>
+                          {isTeacherPortal ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(msg.id, msg.text)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition-colors"
+                              >
+                                {copiedId === msg.id ? "✓ Copied" : "Copy Reply"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpen(false);
+                                  router.push("/teacher/doubts");
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-bold transition-colors"
+                              >
+                                Open Doubt Desk →
+                              </button>
+                            </>
                           ) : (
-                            <button
-                              type="button"
-                              disabled={loading}
-                              onClick={() => {
-                                setMode("CONCEPT");
-                                sendDoubt(
-                                  `Explain full concept for: ${msg.sourceQuestion}`,
-                                  "CONCEPT"
-                                );
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition-colors"
-                            >
-                              Full Concept
-                            </button>
-                          )}
+                            <>
+                              {msg.mode !== "EXAM_TRICK" ? (
+                                <button
+                                  type="button"
+                                  disabled={loading}
+                                  onClick={() => {
+                                    setMode("EXAM_TRICK");
+                                    sendDoubt(
+                                      `Exam shortcut for: ${msg.sourceQuestion}`,
+                                      "EXAM_TRICK"
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-[11px] font-bold transition-colors"
+                                >
+                                  ⚡ Exam Shortcut
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={loading}
+                                  onClick={() => {
+                                    setMode("CONCEPT");
+                                    sendDoubt(
+                                      `Explain full concept for: ${msg.sourceQuestion}`,
+                                      "CONCEPT"
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition-colors"
+                                >
+                                  Full Concept
+                                </button>
+                              )}
 
-                          <button
-                            type="button"
-                            onClick={() => openEscalateDrawer(msg.sourceQuestion, msg.text)}
-                            className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition-colors"
-                          >
-                            Send to Teacher →
-                          </button>
+                              <button
+                                type="button"
+                                onClick={() => openEscalateDrawer(msg.sourceQuestion, msg.text)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition-colors"
+                              >
+                                Send to Teacher →
+                              </button>
+                            </>
+                          )}
                         </div>
                       )}
 
@@ -734,15 +875,17 @@ export function FloatingAiBuddy() {
 
               {messages.length <= 2 && !loading && !escalateOpen && (
                 <motion.div
-                  key={mode}
+                  key={`${portalRole}-${mode}`}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="pt-2 space-y-2"
                 >
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
-                    {mode === "EXAM_TRICK"
+                    {isTeacherPortal
+                      ? "Quick Faculty Prompts"
+                      : mode === "EXAM_TRICK"
                       ? "⚡ Try an Exam Shortcut"
-                      : "Try asking right now"}
+                      : "Personalized for you"}
                   </p>
                   {activeStarterChips.map((chip) => (
                     <motion.button
@@ -757,10 +900,12 @@ export function FloatingAiBuddy() {
                           className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
                             mode === "EXAM_TRICK"
                               ? "bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                              : isTeacherPortal
+                              ? "bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300"
                               : "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300"
                           }`}
                         >
-                          {mode === "EXAM_TRICK" ? "⚡" : "✓"}
+                          {mode === "EXAM_TRICK" ? "⚡" : "✦"}
                         </span>
                         <span>{chip}</span>
                       </span>
@@ -781,9 +926,9 @@ export function FloatingAiBuddy() {
               )}
             </div>
 
-            {/* INLINE FACULTY ESCALATION DRAWER */}
+            {/* STUDENT FACULTY ESCALATION DRAWER */}
             <AnimatePresence>
-              {escalateOpen && (
+              {!isTeacherPortal && escalateOpen && (
                 <motion.div
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -887,7 +1032,8 @@ export function FloatingAiBuddy() {
             {/* Bottom Mode Bar & Composer */}
             <div className="relative z-10 shrink-0 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/10 px-3 sm:px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">
               <div className="max-w-2xl mx-auto space-y-2">
-                {!loading &&
+                {!isTeacherPortal &&
+                  !loading &&
                   !escalateOpen &&
                   lastUserMsg &&
                   lastAiMsg &&
@@ -914,44 +1060,86 @@ export function FloatingAiBuddy() {
                     </button>
                   )}
 
+                {/* Role-Specific Mode Pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
-                  <button
-                    type="button"
-                    onClick={() => handleModeButtonClick("CONCEPT")}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
-                      mode === "CONCEPT" && !escalateOpen
-                        ? "bg-indigo-600 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
-                    Academic Concept
-                  </button>
+                  {isTeacherPortal ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleModeButtonClick("TEACHER_COPILOT")}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                          mode === "TEACHER_COPILOT"
+                            ? "bg-rose-600 text-white shadow-xs"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Lesson &amp; Quiz Studio
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModeButtonClick("TEACHER_DOUBT_DRAFT")}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                          mode === "TEACHER_DOUBT_DRAFT"
+                            ? "bg-indigo-600 text-white shadow-xs"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Draft Doubt Reply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModeButtonClick("TEACHER_CLASS_PULSE")}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                          mode === "TEACHER_CLASS_PULSE"
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Class Pulse
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleModeButtonClick("CONCEPT")}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                          mode === "CONCEPT" && !escalateOpen
+                            ? "bg-indigo-600 text-white shadow-xs"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Academic Concept
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleModeButtonClick("EXAM_TRICK")}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
-                      mode === "EXAM_TRICK" && !escalateOpen
-                        ? "bg-amber-500 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
-                    ⚡ Exam Shortcut
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModeButtonClick("EXAM_TRICK")}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                          mode === "EXAM_TRICK" && !escalateOpen
+                            ? "bg-amber-500 text-white shadow-xs"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        ⚡ Exam Shortcut
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleModeButtonClick("FACULTY")}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
-                      escalateOpen
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
-                    Escalate to Teacher
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModeButtonClick("FACULTY")}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
+                          escalateOpen
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Escalate to Teacher
+                      </button>
+                    </>
+                  )}
                 </div>
 
+                {/* Composer */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -986,9 +1174,11 @@ export function FloatingAiBuddy() {
                       className={`w-11 h-11 rounded-2xl disabled:opacity-40 text-white flex items-center justify-center shadow-md shrink-0 ${
                         mode === "EXAM_TRICK"
                           ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/25"
+                          : isTeacherPortal
+                          ? "bg-rose-600 hover:bg-rose-500 shadow-rose-500/25"
                           : "bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/25"
                       }`}
-                      aria-label="Send doubt"
+                      aria-label="Send message"
                     >
                       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 5l7 7-7 7" />
