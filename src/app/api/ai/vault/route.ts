@@ -45,7 +45,7 @@ export async function GET() {
         subject: subjMap[m.subjectId] || "Subject",
         moduleTitle: m.title,
         topicTitle: t.title,
-        notesSnippet: String(t.content || t.description || t.notes || "").slice(0, 600),
+        notesSnippet: String(t.bodyText || "").slice(0, 700),
       }))
     );
 

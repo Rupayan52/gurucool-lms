@@ -535,10 +535,53 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const teacherDrawerLinks: DrawerLink[] = [
     {
       label: "Faculty Command",
-      href: "/teacher",
+      href: "/teacher/dashboard",
       icon: (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z" />
+        </svg>
+      ),
+    },
+    {
+      label: "1-Click AI Quiz Builder",
+      href: "/teacher/quiz-builder",
+      badge: { text: "New", tone: "indigo" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="5" y="3.5" width="14" height="17" rx="2.5" />
+          <path strokeLinecap="round" d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5" />
+        </svg>
+      ),
+    },
+    {
+      label: "AI Lecture Notes Studio",
+      href: "/teacher/notes-studio",
+      badge: { text: "AI", tone: "amber" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+        </svg>
+      ),
+    },
+    {
+      label: "AI Assignment Grader",
+      href: "/teacher/grader",
+      badge: { text: "Popular", tone: "emerald" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+    },
+    {
+      label: "At-Risk Student Radar",
+      href: "/teacher/radar",
+      badge: { text: "Radar", tone: "rose" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="5" />
+          <path strokeLinecap="round" d="M12 12l5-5" />
         </svg>
       ),
     },
@@ -554,6 +597,16 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       ),
     },
     {
+      label: "Broadcast Studio",
+      href: "/teacher/studio",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <circle cx="12" cy="12" r="3" />
+          <path strokeLinecap="round" d="M6.3 17.7a8 8 0 010-11.4M17.7 6.3a8 8 0 010 11.4" />
+        </svg>
+      ),
+    },
+    {
       label: "Syllabus & Quizzes",
       href: "/teacher/curriculum",
       icon: (
@@ -565,7 +618,6 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     {
       label: "Student Doubt Queue",
       href: "/teacher/doubts",
-      badge: { text: "AI Assist", tone: "indigo" },
       icon: (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6.5 6.5 0 00-4 11.6c.7.55 1 1.2 1 2.15V17h6v-.25c0-.95.3-1.6 1-2.15A6.5 6.5 0 0012 3z" />
@@ -578,17 +630,6 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       icon: (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M20 11.5c0 4.14-3.58 7.5-8 7.5a8.4 8.4 0 01-3.32-.67L4 19.5l1.2-3.55A7.18 7.18 0 014 11.5C4 7.36 7.58 4 12 4s8 3.36 8 7.5z" />
-        </svg>
-      ),
-    },
-    {
-      label: "Broadcast Studio",
-      href: "/teacher/studio",
-      badge: { text: "Studio", tone: "amber" },
-      icon: (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-          <circle cx="12" cy="12" r="3" />
-          <path strokeLinecap="round" d="M6.3 17.7a8 8 0 010-11.4M17.7 6.3a8 8 0 010 11.4" />
         </svg>
       ),
     },

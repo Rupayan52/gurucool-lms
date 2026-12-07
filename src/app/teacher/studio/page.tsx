@@ -1,181 +1,165 @@
 "use client";
-import { useEffect, useState } from "react";
 
-const MOCK_AI_DOUBTS = [
-  { id: 1, student: "Aarav Sharma", doubt: "Can you explain the Coriolis effect on the projectile again?", aiScore: 98, analytics: "Top 5% Performer • High Engagement", status: "pending" },
-  { id: 2, student: "Sneha Patel", doubt: "I didn't understand the derivation in step 4.", aiScore: 85, analytics: "Consistent Viewer • Struggling with Calculus", status: "pending" },
-  { id: 3, student: "Rahul Verma", doubt: "Will this be in the exam?", aiScore: 12, analytics: "Low Engagement • Frequently asks off-topic", status: "pending" },
-];
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 
-export default function EnterpriseBroadcastStudio() {
-  const [liveLessons, setLiveLessons] = useState<any[]>([]);
-  const [activeRoom, setActiveRoom] = useState<string | null>(null);
+export default function LiveBroadcastStudioPage() {
+  const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<string>("");
+  const [teacherName, setTeacherName] = useState("Faculty");
+  const [openDoubts, setOpenDoubts] = useState<any[]>([]);
   const [roomUrl, setRoomUrl] = useState<string>("");
-  
-  const [chatUnlocked, setChatUnlocked] = useState(false);
-  const [doubtsQueue, setDoubtsQueue] = useState(MOCK_AI_DOUBTS);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
-    fetch("/api/teacher/studio").then(r => r.json()).then(setLiveLessons);
+    Promise.all([
+      fetch("/api/teacher/curriculum").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/teacher/profile").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/doubts?role=teacher").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([curr, prof, dbt]) => {
+        if (curr?.subjects?.length) {
+          setSubjects(curr.subjects);
+          setSelectedSubject(curr.subjects[0].name);
+        }
+        if (prof?.teacher?.name) setTeacherName(prof.teacher.name);
+        if (dbt?.doubts) {
+          setOpenDoubts(dbt.doubts.filter((d: any) => d.status !== "RESOLVED"));
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const launchLiveClass = (lessonId: string) => {
-    const uniqueRoom = `GurucoolLMS${lessonId.replace(/[^a-zA-Z0-9]/g, '')}${Date.now()}`;
-    setActiveRoom(uniqueRoom);
-
-    // CRITICAL FIX 1: Disabled prejoin page to skip hardware test and go LIVE instantly
-    const jitsiConfig = [
+  const launchInstantRoom = () => {
+    const cleanSubj = (selectedSubject || "Class").replace(/[^a-zA-Z0-9]/g, "");
+    const room = `GuruCool${cleanSubj}${Date.now().toString().slice(-5)}`;
+    const jitsiParams = [
       "config.prejoinPageEnabled=false",
       "config.startWithAudioMuted=false",
       "config.startWithVideoMuted=false",
-      "userInfo.displayName=" + encodeURIComponent("Faculty Admin")
+      "userInfo.displayName=" + encodeURIComponent(`Prof. ${teacherName}`),
     ].join("&");
-
-    // CRITICAL FIX 2: Switched to FFMUC Enterprise Cluster to completely bypass the Jitsi Login Wall
-    const url = `https://meet.ffmuc.net/${uniqueRoom}#${jitsiConfig}`;
-    setRoomUrl(url);
-
-    // CRITICAL FIX 3: Opened as a standard blank tab to ensure Chrome unlocks the Screen Share API
-    window.open(url, "_blank");
+    setRoomUrl(`https://meet.ffmuc.net/${room}#${jitsiParams}`);
   };
-
-  const handleDoubtAction = (id: number, action: "resolve" | "dismiss") => {
-    setDoubtsQueue(prev => prev.filter(d => d.id !== id));
-  };
-
-  if (activeRoom) {
-    return (
-      <div className="h-screen w-full bg-slate-950 flex flex-col fixed inset-0 z-[100]">
-        <div className="p-4 bg-slate-900 border-b border-slate-800 flex justify-between items-center text-white">
-          <div className="flex items-center gap-4">
-            <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(239,68,68,1)]"></div>
-            <h1 className="font-black tracking-widest uppercase text-sm sm:text-lg">Live Mission Control</h1>
-          </div>
-          <div className="flex gap-4">
-            <button 
-                onClick={() => window.open(roomUrl, "_blank")}
-                className="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-widest transition-all text-white"
-            >
-                Re-Open Video Feed
-            </button>
-            <button 
-              onClick={() => setActiveRoom(null)} 
-              className="bg-red-600 hover:bg-red-700 px-6 py-2 rounded-lg font-bold text-xs uppercase tracking-widest transition-all text-white shadow-xl"
-            >
-              End Broadcast
-            </button>
-          </div>
-        </div>
-        
-        <div className="flex-1 flex overflow-hidden">
-          <div className="w-1/3 bg-slate-900 border-r border-slate-800 p-6 flex flex-col">
-            <h2 className="text-xl font-black text-white uppercase tracking-widest mb-6">Classroom Status</h2>
-            
-            <div className="bg-slate-950 rounded-2xl p-6 border border-slate-800 mb-6">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-slate-400 font-bold uppercase tracking-widest text-xs">Q&A Submissions</span>
-                <span className={`px-3 py-1 rounded-full text-xs font-black uppercase ${chatUnlocked ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                  {chatUnlocked ? "UNLOCKED" : "LOCKED"}
-                </span>
-              </div>
-              <button 
-                onClick={() => setChatUnlocked(!chatUnlocked)}
-                className={`w-full py-4 rounded-xl font-black uppercase tracking-widest transition-all shadow-lg ${chatUnlocked ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-green-600 hover:bg-green-700 text-white'}`}
-              >
-                {chatUnlocked ? "Lock Student Q&A" : "Unlock Student Q&A"}
-              </button>
-              <p className="text-slate-500 text-xs mt-4 text-center">
-                {chatUnlocked ? "Students can currently submit doubts to the AI queue." : "Doubt submissions are currently disabled to maintain focus."}
-              </p>
-            </div>
-
-            <div className="bg-slate-950 rounded-2xl p-6 border border-slate-800 flex-1">
-              <h3 className="text-slate-400 font-bold uppercase tracking-widest text-xs mb-4">Live Analytics (Mock)</h3>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-xs font-bold text-white mb-1"><span>Attention Score</span> <span className="text-emerald-400">92%</span></div>
-                  <div className="w-full bg-slate-800 rounded-full h-2"><div className="bg-emerald-500 h-2 rounded-full" style={{width: '92%'}}></div></div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-xs font-bold text-white mb-1"><span>Bandwidth Stability</span> <span className="text-blue-400">Excellent</span></div>
-                  <div className="w-full bg-slate-800 rounded-full h-2"><div className="bg-blue-500 h-2 rounded-full" style={{width: '100%'}}></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex-1 bg-black p-6 flex flex-col">
-            <div className="flex justify-between items-end mb-6">
-              <div>
-                <h2 className="text-2xl font-black text-white uppercase tracking-widest">AI Priority Queue</h2>
-                <p className="text-slate-400 text-sm mt-1">Doubts scored and sorted by student engagement analytics.</p>
-              </div>
-              <div className="text-slate-500 text-xs font-bold uppercase tracking-widest">
-                {doubtsQueue.length} Pending
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-4 pr-2">
-              {doubtsQueue.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-slate-600 font-bold uppercase tracking-widest">No pending doubts</div>
-              ) : (
-                doubtsQueue.sort((a, b) => b.aiScore - a.aiScore).map(doubt => (
-                  <div key={doubt.id} className="bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-xl transition-all hover:border-blue-500">
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h3 className="text-white font-black text-lg">{doubt.student}</h3>
-                        <span className="text-blue-400 text-xs font-bold uppercase tracking-widest">{doubt.analytics}</span>
-                      </div>
-                      <div className={`px-3 py-1 rounded-lg text-xs font-black uppercase tracking-widest flex items-center gap-2 ${doubt.aiScore > 80 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : doubt.aiScore > 50 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}>
-                        AI Match: {doubt.aiScore}%
-                      </div>
-                    </div>
-                    <p className="text-slate-300 text-lg mb-6">"{doubt.doubt}"</p>
-                    <div className="flex gap-3">
-                      <button onClick={() => handleDoubtAction(doubt.id, "resolve")} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-bold text-xs uppercase tracking-widest transition-all">
-                        Mark Resolved
-                      </button>
-                      <button onClick={() => handleDoubtAction(doubt.id, "dismiss")} className="bg-slate-700 hover:bg-slate-600 text-slate-300 px-6 py-2 rounded-lg font-bold text-xs uppercase tracking-widest transition-all">
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="p-4 sm:p-10 max-w-7xl mx-auto animate-in fade-in duration-500 pb-20">
-      <header className="mb-10 border-b border-slate-200 pb-6">
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Broadcast Studio</h1>
-        <p className="mt-2 text-slate-500 font-medium text-sm sm:text-lg">One-to-Many Live Class Engine with AI Analytics.</p>
-      </header>
-      
-      <div className="grid grid-cols-1 gap-6">
-        {liveLessons.filter(l => l.broadcastType === "NATIVE_WEBRTC").map(lesson => (
-          <div key={lesson.id} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 hover:border-blue-200 transition-all">
-            <div className="w-full">
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900">{lesson.title}</h2>
-              <div className="flex gap-2 mt-2">
-                <span className="bg-red-100 text-red-800 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider">Live Broadcast</span>
-                <span className="bg-slate-100 text-slate-600 text-xs font-bold px-3 py-1 rounded-full font-mono">{lesson.id}</span>
-              </div>
-            </div>
-            <button 
-              onClick={() => launchLiveClass(lesson.id)} 
-              className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white px-10 py-4 sm:py-5 rounded-2xl font-black text-lg uppercase tracking-widest transition-all shadow-xl whitespace-nowrap flex items-center justify-center gap-3"
+    <div className="min-h-full p-4 sm:p-6 lg:p-10 max-w-5xl mx-auto pb-28 space-y-6">
+      <section className="rounded-3xl bg-slate-950 text-white p-6 sm:p-7 border border-indigo-400/20 shadow-xl flex items-start justify-between gap-4 flex-wrap">
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/30 text-rose-200 text-[10.5px] font-extrabold uppercase tracking-wider">
+            ● Live Jitsi Broadcast Studio
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Instant Classroom &amp; Live Doubt Deck
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
+            Start a zero-login Jitsi broadcast room in one tap while monitoring your real open
+            student doubts side-by-side.
+          </p>
+        </div>
+
+        <Link
+          href="/teacher/live-classes"
+          className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-extrabold"
+        >
+          Scheduled Classes →
+        </Link>
+      </section>
+
+      <section className="rounded-3xl bg-white dark:bg-[#151926] border border-slate-200/90 dark:border-white/10 p-5 sm:p-6 space-y-4 shadow-sm">
+        <div className="flex items-end gap-3 flex-wrap">
+          <div className="flex-1 min-w-[200px]">
+            <label className="text-xs font-extrabold text-slate-600 dark:text-slate-300 block mb-1.5">
+              Select Subject Batch
+            </label>
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-sm font-bold text-slate-900 dark:text-white"
             >
-              <div className="w-3 h-3 bg-white rounded-full animate-pulse"></div>
-              Go Live
-            </button>
+              {subjects.length === 0 && <option value="Live Session">General Live Session</option>}
+              {subjects.map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </div>
-        ))}
-      </div>
+          <button
+            type="button"
+            onClick={launchInstantRoom}
+            className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold shadow-md"
+          >
+            {roomUrl ? "Start Fresh Room" : "Go Live Now (Jitsi) →"}
+          </button>
+          {roomUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(roomUrl.split("#")[0]);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 2000);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-xs font-extrabold"
+            >
+              {copiedLink ? "✓ Link Copied" : "Copy Join Link"}
+            </button>
+          )}
+        </div>
+
+        {roomUrl && (
+          <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-black h-[460px]">
+            <iframe
+              src={roomUrl}
+              allow="camera; microphone; fullscreen; display-capture; autoplay"
+              className="w-full h-full border-0"
+              title="GuruCool Live Studio"
+            />
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-3xl bg-white dark:bg-[#151926] border border-slate-200/90 dark:border-white/10 p-5 sm:p-6 space-y-3 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Live Open Student Doubts ({openDoubts.length})
+          </h2>
+          <Link href="/teacher/doubts" className="text-xs font-extrabold text-indigo-600 hover:underline">
+            Open Full Queue →
+          </Link>
+        </div>
+
+        {openDoubts.length === 0 ? (
+          <p className="text-xs text-slate-500 py-3">
+            Zero pending doubts right now—all student questions are resolved!
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {openDoubts.slice(0, 5).map((d: any) => (
+              <div
+                key={d.id}
+                className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-200/70 dark:border-white/10 flex items-start justify-between gap-3"
+              >
+                <div>
+                  <p className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                    {d.studentName || "Student"} • {d.subjectName || "Subject"}
+                  </p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                    {d.title}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{d.description}</p>
+                </div>
+                <Link
+                  href="/teacher/doubts"
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-[11px] font-extrabold shrink-0"
+                >
+                  Reply
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
