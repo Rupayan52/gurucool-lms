@@ -3,6 +3,7 @@ import { NavIcon, NavIconName } from "@/components/ui/NavIcons";
 import { FloatingAiBuddy } from "@/components/FloatingAiBuddy";
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 interface NavItem {
@@ -72,6 +73,16 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [backToast, setBackToast] = useState<string | null>(null);
   const lastBackPressRef = useRef<number>(0);
+  const drawerOpenRef = useRef<boolean>(false);
+  const profileMenuOpenRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    profileMenuOpenRef.current = profileMenuOpen;
+  }, [profileMenuOpen]);
 
   const isTeacherRoute = pathname.startsWith("/teacher");
   const isStudentRoute = pathname.startsWith("/dashboard");
@@ -291,13 +302,13 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     const handlePopState = () => {
       triggerHaptic("MEDIUM");
 
-      if (drawerOpen) {
+      if (drawerOpenRef.current) {
         setDrawerOpen(false);
         window.history.pushState({ gcBackGuard: true }, "", window.location.href);
         return;
       }
 
-      if (profileMenuOpen) {
+      if (profileMenuOpenRef.current) {
         setProfileMenuOpen(false);
         window.history.pushState({ gcBackGuard: true }, "", window.location.href);
         return;
@@ -332,14 +343,32 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [pathname, drawerOpen, profileMenuOpen, isTeacherRoute, isStudentRoute, router]);
+  }, [pathname, isTeacherRoute, isStudentRoute, router]);
 
   const activeTabs = isTeacherRoute ? TEACHER_TABS : STUDENT_TABS;
   const isTabActive = (item: NavItem) => {
     if (item.matchExact) return pathname === item.href;
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
+  const ROUTE_TITLES: Record<string, string> = {
+    "/dashboard/lens": "GuruLens",
+    "/dashboard/mock-lab": "AI Mock Test Lab",
+    "/dashboard/talk": "GuruTalk",
+    "/dashboard/roadmap": "Disha Roadmap",
+    "/dashboard/focus": "Focus Studio",
+    "/dashboard/vault": "Formula Vault",
+    "/dashboard/offline": "Offline Vault",
+    "/dashboard/catalog": "All Batches",
+    "/dashboard/billing": "Plans & Billing",
+    "/teacher/quiz-builder": "AI Quiz Builder",
+    "/teacher/notes-studio": "Notes Studio",
+    "/teacher/grader": "AI Grader",
+    "/teacher/radar": "Student Radar",
+    "/teacher/studio": "Broadcast Studio",
+  };
+
   const activeTitle =
+    ROUTE_TITLES[pathname] ||
     activeTabs.find((t) => isTabActive(t))?.label ||
     (isTeacherRoute ? "Faculty Workspace" : "Student Workspace");
 
@@ -891,22 +920,13 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
                 {drawerLinks.map((item) => {
                   const active = item.href ? pathname === item.href : false;
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic("LIGHT");
-                        setDrawerOpen(false);
-                        if (item.action === "AI") openGuruAi();
-                        else if (item.href) router.push(item.href);
-                      }}
-                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                        active
-                          ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
-                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05]"
-                      }`}
-                    >
+                  const rowClass = `w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                    active
+                      ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05]"
+                  }`;
+                  const rowInner = (
+                    <>
                       <span className="flex items-center gap-3 min-w-0">
                         <span className="shrink-0 opacity-85">{item.icon}</span>
                         <span className="text-[13.5px] font-semibold truncate">{item.label}</span>
@@ -920,6 +940,36 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                           {item.badge.text}
                         </span>
                       )}
+                    </>
+                  );
+
+                  if (item.href) {
+                    return (
+                      <Link
+                        key={item.label}
+                        href={item.href}
+                        onClick={() => {
+                          triggerHaptic("LIGHT");
+                          setDrawerOpen(false);
+                        }}
+                        className={rowClass}
+                      >
+                        {rowInner}
+                      </Link>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic("LIGHT");
+                        openGuruAi();
+                      }}
+                      className={rowClass}
+                    >
+                      {rowInner}
                     </button>
                   );
                 })}

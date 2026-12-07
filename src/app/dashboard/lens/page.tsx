@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { saveOfflineItem } from "@/lib/offline-vault";
 
@@ -21,38 +21,46 @@ async function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
+      const dataUrl = String(reader.result || "");
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1280;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          const ratio = Math.min(maxDim / width, maxDim / height);
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
+        try {
+          const maxDim = 1280;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(dataUrl);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.84));
+        } catch {
+          resolve(dataUrl);
         }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return reject(new Error("Canvas unavailable"));
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.82));
       };
-      img.onerror = () => reject(new Error("Could not read image"));
-      img.src = String(reader.result);
+      img.onerror = () => (dataUrl.startsWith("data:image/") ? resolve(dataUrl) : reject(new Error("Unreadable image")));
+      img.src = dataUrl;
     };
-    reader.onerror = () => reject(new Error("Failed to load file"));
+    reader.onerror = () => reject(new Error("Failed to read file"));
     reader.readAsDataURL(file);
   });
 }
 
 export default function GuruLensPage() {
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const [mode, setMode] = useState<LensMode>("SOLVE");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [hint, setHint] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -60,9 +68,95 @@ export default function GuruLensPage() {
   const [solution, setSolution] = useState<LensSolution | null>(null);
   const [savedOffline, setSavedOffline] = useState(false);
 
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraOpen(false);
+    setCameraStarting(false);
+  };
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, []);
+
+  const startLiveCamera = async (desiredFacing: "environment" | "user" = facingMode) => {
+    setError(null);
+    setSolution(null);
+    setSavedOffline(false);
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError("Live camera preview isn't available in this browser—tap 'Camera App' or 'Upload from Gallery' below.");
+      return;
+    }
+
+    stopCamera();
+    setCameraStarting(true);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: desiredFacing },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+      setFacingMode(desiredFacing);
+      setCameraOpen(true);
+
+      requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      });
+    } catch {
+      setError("Camera access was blocked or unavailable. Allow camera permission, or use 'Camera App' / 'Upload from Gallery' below.");
+      stopCamera();
+    } finally {
+      setCameraStarting(false);
+    }
+  };
+
+  const captureLiveFrame = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) {
+      setError("Camera is still warming up—wait a second and tap Capture again.");
+      return;
+    }
+
+    const maxDim = 1280;
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+    if (width > maxDim || height > maxDim) {
+      const ratio = Math.min(maxDim / width, maxDim / height);
+      width = Math.round(width * ratio);
+      height = Math.round(height * ratio);
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, width, height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+    stopCamera();
+    setPreviewUrl(dataUrl);
+  };
+
   const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    stopCamera();
     setError(null);
     setSolution(null);
     setSavedOffline(false);
@@ -70,7 +164,7 @@ export default function GuruLensPage() {
       const compressed = await compressImageFile(file);
       setPreviewUrl(compressed);
     } catch {
-      setError("Please pick a valid JPG, PNG, or WebP photo.");
+      setError("Could not read that photo. Please pick a JPG, PNG, or WebP image.");
     }
     e.target.value = "";
   };
@@ -134,20 +228,18 @@ export default function GuruLensPage() {
         <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-indigo-500/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-cyan-500/20 blur-3xl" />
 
-        <div className="relative z-10 flex items-start justify-between gap-4 flex-wrap">
-          <div className="space-y-2 max-w-xl">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[10.5px] font-extrabold uppercase tracking-wider">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
-              GuruLens Vision AI
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Snap any equation, diagram, or handwritten attempt.
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Get instant step-by-step derivations, exam shortcuts, and mistake checks directly from
-              a photo of your notebook or textbook.
-            </p>
-          </div>
+        <div className="relative z-10 space-y-2 max-w-xl">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[10.5px] font-extrabold uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
+            GuruLens Vision AI
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Snap any equation, diagram, or handwritten attempt.
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Get instant step-by-step derivations, exam shortcuts, and mistake checks directly from a
+            photo of your notebook or textbook.
+          </p>
         </div>
 
         {/* Mode Selector Pills */}
@@ -184,24 +276,45 @@ export default function GuruLensPage() {
 
       {/* Camera / Upload Viewfinder */}
       <section className="rounded-3xl bg-white dark:bg-[#151926] border border-slate-200/90 dark:border-white/10 p-5 space-y-4 shadow-sm">
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleFilePick}
-          className="hidden"
-        />
-        <input
-          ref={galleryInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFilePick}
-          className="hidden"
-        />
-
-        {!previewUrl ? (
-          <div className="rounded-2xl border-2 border-dashed border-indigo-300/70 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/20 p-8 text-center space-y-4">
+        {cameraOpen ? (
+          <div className="space-y-3">
+            <div className="relative rounded-2xl overflow-hidden bg-black aspect-[4/3] flex items-center justify-center">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+              />
+              {/* Optical Corner Guides */}
+              <div className="pointer-events-none absolute inset-6 border-2 border-cyan-400/60 rounded-2xl" />
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={captureLiveFrame}
+                className="flex-1 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold shadow-lg"
+              >
+                Capture Photo
+              </button>
+              <button
+                type="button"
+                onClick={() => startLiveCamera(facingMode === "environment" ? "user" : "environment")}
+                className="px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold"
+              >
+                Flip
+              </button>
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="px-4 py-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-bold"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : !previewUrl ? (
+          <div className="rounded-2xl border-2 border-dashed border-indigo-300/70 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/20 p-6 sm:p-8 text-center space-y-4">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white flex items-center justify-center shadow-lg">
               <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" />
@@ -216,26 +329,44 @@ export default function GuruLensPage() {
                 Works with handwritten notes, NCERT/JEE pages, chemical structures &amp; diagrams
               </p>
             </div>
-            <div className="flex items-center justify-center gap-3 flex-wrap pt-1">
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1 max-w-md mx-auto">
+              {/* 1. In-App Live Camera (WebRTC) */}
               <button
                 type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-md transition-colors"
+                disabled={cameraStarting}
+                onClick={() => startLiveCamera("environment")}
+                className="px-5 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-md transition-colors disabled:opacity-60"
               >
-                Open Camera
+                {cameraStarting ? "Starting Camera..." : "Open Live Camera"}
               </button>
-              <button
-                type="button"
-                onClick={() => galleryInputRef.current?.click()}
-                className="px-5 py-3 rounded-2xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-extrabold"
-              >
-                Upload from Gallery
-              </button>
+
+              {/* 2. Native Camera Picker (Direct <label> + full-bleed transparent <input>) */}
+              <label className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-slate-900 dark:bg-white/15 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+                <span>Camera App</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFilePick}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </label>
+
+              {/* 3. Gallery Picker (Direct <label> + full-bleed transparent <input>) */}
+              <label className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-extrabold cursor-pointer">
+                <span>Upload from Gallery</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFilePick}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </label>
             </div>
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Optical Scanner Frame with Live Laser Beam */}
             <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-white/10 max-h-[360px] flex items-center justify-center">
               <img
                 src={previewUrl}
