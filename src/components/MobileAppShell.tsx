@@ -12,13 +12,21 @@ interface NavItem {
   matchExact?: boolean;
 }
 
+interface DrawerLink {
+  label: string;
+  href?: string;
+  action?: "AI";
+  badge?: { text: string; tone: "emerald" | "indigo" | "amber" | "rose" };
+  icon: React.ReactNode;
+}
+
 const STUDENT_TABS: NavItem[] = [
   { href: "/dashboard", label: "Study", icon: "study", matchExact: true },
   { href: "/dashboard/player", label: "Live", icon: "live" },
   { href: "/dashboard/curriculum", label: "Courses", icon: "courses" },
   { href: "/dashboard/doubts", label: "Doubts", icon: "doubts" },
   { href: "/dashboard/forum", label: "Hubs", icon: "hubs" },
-  { href: "/dashboard/profile", label: "Profile", icon: "profile" }
+  { href: "/dashboard/profile", label: "Profile", icon: "profile" },
 ];
 
 const TEACHER_TABS: NavItem[] = [
@@ -27,7 +35,7 @@ const TEACHER_TABS: NavItem[] = [
   { href: "/teacher/curriculum", label: "Syllabus", icon: "courses" },
   { href: "/teacher/doubts", label: "Doubts", icon: "doubts" },
   { href: "/teacher/resolution-center", label: "Hubs", icon: "hubs" },
-  { href: "/teacher/profile", label: "Profile", icon: "profile" }
+  { href: "/teacher/profile", label: "Profile", icon: "profile" },
 ];
 
 interface UserSummary {
@@ -56,11 +64,12 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const router = useRouter();
 
   const [isMobileView, setIsMobileView] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [presence, setPresence] = useState<"Available" | "Busy" | "Offline">("Available");
   const [studentUser, setStudentUser] = useState<UserSummary | null>(null);
   const [facultyUser, setFacultyUser] = useState<UserSummary | null>(null);
-  const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [backToast, setBackToast] = useState<string | null>(null);
   const lastBackPressRef = useRef<number>(0);
 
@@ -69,7 +78,6 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const activeRole: "FACULTY" | "STUDENT" = isTeacherRoute ? "FACULTY" : "STUDENT";
   const showAppChrome = isMobileView && (isTeacherRoute || isStudentRoute);
 
-  // 1. Initialize & Apply Unified Theme Engine ("dark" | "light")
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!isTeacherRoute && !isStudentRoute) {
@@ -123,21 +131,27 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
   const handleToggleTheme = () => {
     triggerHaptic("LIGHT");
-    const nextTheme = themeMode === "dark" ? "light" : "dark";
-    applyThemeMode(nextTheme);
+    applyThemeMode(themeMode === "dark" ? "light" : "dark");
   };
 
-  // 2. Role-Scoped Fast SWR Cache
   useEffect(() => {
     if (typeof window === "undefined" || (window as any).__gcRoleScopedFetchInstalled) return;
     (window as any).__gcRoleScopedFetchInstalled = true;
 
     const nativeFetch = window.fetch.bind(window);
-    const memCache = new Map<string, { body: string; status: number; headers: [string, string][]; ts: number }>();
+    const memCache = new Map<
+      string,
+      { body: string; status: number; headers: [string, string][]; ts: number }
+    >();
 
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = (init?.method || "GET").toUpperCase();
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+          ? input.toString()
+          : input.url;
 
       const currentPath = window.location.pathname || "/";
       const roleScope = currentPath.startsWith("/teacher")
@@ -156,9 +170,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         init?.cache === "no-store";
 
       if (isUncachedEndpoint) {
-        if (method !== "GET" && url.startsWith("/api/")) {
-          memCache.clear();
-        }
+        if (method !== "GET" && url.startsWith("/api/")) memCache.clear();
         return nativeFetch(input, init);
       }
 
@@ -168,7 +180,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
       const revalidate = () =>
         nativeFetch(input, init)
-          .then(async res => {
+          .then(async (res) => {
             if (res.ok) {
               const cloned = res.clone();
               const body = await cloned.text();
@@ -182,10 +194,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
       if (cached && now - cached.ts < 25000) {
         revalidate();
-        return new Response(cached.body, {
-          status: cached.status,
-          headers: cached.headers
-        });
+        return new Response(cached.body, { status: cached.status, headers: cached.headers });
       }
 
       const freshRes = await revalidate();
@@ -194,21 +203,18 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     };
   }, []);
 
-  // 3. Detect Mobile Viewport
   useEffect(() => {
     const checkViewport = () => {
       const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
-      const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|wv/i.test(ua);
+      const isMobileUA =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|wv/i.test(ua);
       const isNarrow = typeof window !== "undefined" && window.innerWidth < 1024;
       const mobileActive = isNarrow || isMobileUA;
       setIsMobileView(mobileActive);
 
       if (typeof document !== "undefined") {
-        if (mobileActive) {
-          document.documentElement.setAttribute("data-mobile-app", "true");
-        } else {
-          document.documentElement.removeAttribute("data-mobile-app");
-        }
+        if (mobileActive) document.documentElement.setAttribute("data-mobile-app", "true");
+        else document.documentElement.removeAttribute("data-mobile-app");
       }
     };
 
@@ -217,97 +223,40 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     return () => window.removeEventListener("resize", checkViewport);
   }, []);
 
-  // 4. Prefetch routes
   useEffect(() => {
     if (!showAppChrome) return;
     const tabs = isTeacherRoute ? TEACHER_TABS : STUDENT_TABS;
-    tabs.forEach(t => {
+    tabs.forEach((t) => {
       try {
         router.prefetch(t.href);
       } catch {}
     });
   }, [showAppChrome, isTeacherRoute, router]);
 
-  // 5. Load Active Portal User Identity
   useEffect(() => {
     if (!showAppChrome) return;
     let cancelled = false;
 
     const loadActivePortalUser = async () => {
       try {
-        if (isTeacherRoute) {
-          const res = await fetch(`/api/teacher/profile?t=${Date.now()}`, {
-            cache: "no-store",
-            headers: { "x-portal-role": "FACULTY" }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const u = data?.teacher || data?.user || data;
-            if (u && (u.name || u.email)) {
-              if (!cancelled) {
-                setFacultyUser({
-                  id: u.id,
-                  name: u.name,
-                  email: u.email || "",
-                  role: "FACULTY",
-                  avatarUrl: u.avatarUrl || null
-                });
-              }
-              return;
-            }
-          }
-          const meRes = await fetch(`/api/auth/me?t=${Date.now()}`, { cache: "no-store" });
-          if (meRes.ok) {
-            const meData = await meRes.json();
-            const u = meData?.user || meData;
-            if (u && String(u.role || "").toUpperCase().includes("TEACH")) {
-              if (!cancelled) {
-                setFacultyUser({
-                  id: u.id,
-                  name: u.name,
-                  email: u.email || "",
-                  role: "FACULTY",
-                  avatarUrl: u.avatarUrl || null
-                });
-              }
-            }
-          }
-        } else if (isStudentRoute) {
-          const res = await fetch(`/api/student/profile?t=${Date.now()}`, {
-            cache: "no-store",
-            headers: { "x-portal-role": "STUDENT" }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const u = data?.student || data?.user || data;
-            if (u && (u.name || u.email)) {
-              if (!cancelled) {
-                setStudentUser({
-                  id: u.id,
-                  name: u.name,
-                  email: u.email || "",
-                  role: "STUDENT",
-                  avatarUrl: u.avatarUrl || null
-                });
-              }
-              return;
-            }
-          }
-          const meRes = await fetch(`/api/auth/me?t=${Date.now()}`, { cache: "no-store" });
-          if (meRes.ok) {
-            const meData = await meRes.json();
-            const u = meData?.user || meData;
-            if (u && !String(u.role || "").toUpperCase().includes("TEACH")) {
-              if (!cancelled) {
-                setStudentUser({
-                  id: u.id,
-                  name: u.name,
-                  email: u.email || "",
-                  role: "STUDENT",
-                  avatarUrl: u.avatarUrl || null
-                });
-              }
-            }
+        const endpoint = isTeacherRoute ? "/api/teacher/profile" : "/api/student/profile";
+        const res = await fetch(`${endpoint}?t=${Date.now()}`, {
+          cache: "no-store",
+          headers: { "x-portal-role": isTeacherRoute ? "FACULTY" : "STUDENT" },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const u = data?.teacher || data?.student || data?.user || data;
+          if (u && (u.name || u.email) && !cancelled) {
+            const summary: UserSummary = {
+              id: u.id,
+              name: u.name,
+              email: u.email || "",
+              role: isTeacherRoute ? "FACULTY" : "STUDENT",
+              avatarUrl: u.avatarUrl || null,
+            };
+            if (isTeacherRoute) setFacultyUser(summary);
+            else setStudentUser(summary);
           }
         }
       } catch {}
@@ -319,11 +268,12 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     };
   }, [showAppChrome, isTeacherRoute, isStudentRoute, pathname]);
 
-  // 6. Hide duplicate desktop search bar visually on mobile (keep in DOM for theme sync)
   useEffect(() => {
     if (!isMobileView) return;
-    const inputs = document.querySelectorAll('input[placeholder*="Search courses"], input[placeholder*="Ctrl+G"]');
-    inputs.forEach(input => {
+    const inputs = document.querySelectorAll(
+      'input[placeholder*="Search courses"], input[placeholder*="Ctrl+G"]'
+    );
+    inputs.forEach((input) => {
       const bar = input.closest("header, div.border-b");
       if (bar && bar instanceof HTMLElement) bar.style.display = "none";
     });
@@ -331,12 +281,9 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
   useEffect(() => {
     setProfileMenuOpen(false);
+    setDrawerOpen(false);
   }, [pathname]);
 
-  // 7. Hardware Back Button Guard:
-  //    - On /login, /register, /privacy-policy, /terms-of-service, /contact-support -> ALWAYS go back to "/" (Landing Page)!
-  //    - On inner /dashboard/* or /teacher/* tabs -> go back to "/dashboard" or "/teacher"
-  //    - Only on "/" or "/dashboard" or "/teacher" -> show double-back toast before minimizing app
   useEffect(() => {
     if (typeof window === "undefined") return;
     window.history.pushState({ gcBackGuard: true, path: pathname }, "", window.location.href);
@@ -344,13 +291,18 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     const handlePopState = () => {
       triggerHaptic("MEDIUM");
 
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        window.history.pushState({ gcBackGuard: true }, "", window.location.href);
+        return;
+      }
+
       if (profileMenuOpen) {
         setProfileMenuOpen(false);
         window.history.pushState({ gcBackGuard: true }, "", window.location.href);
         return;
       }
 
-      // If user is on Login, Register, or Legal pages, Back ALWAYS routes to the Landing Page ("/")
       const isPublicSubpage =
         pathname === "/login" ||
         pathname === "/register" ||
@@ -363,14 +315,12 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         return;
       }
 
-      // If user is on an inner Student or Faculty tab, Back routes to their main dashboard
       const portalRoot = isTeacherRoute ? "/teacher" : isStudentRoute ? "/dashboard" : "/";
       if (pathname !== portalRoot && (isTeacherRoute || isStudentRoute)) {
         router.push(portalRoot);
         return;
       }
 
-      // Otherwise user is at "/" or "/dashboard" or "/teacher" root
       const now = Date.now();
       if (now - lastBackPressRef.current < 2200) return;
 
@@ -382,7 +332,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [pathname, profileMenuOpen, isTeacherRoute, isStudentRoute, router]);
+  }, [pathname, drawerOpen, profileMenuOpen, isTeacherRoute, isStudentRoute, router]);
 
   const activeTabs = isTeacherRoute ? TEACHER_TABS : STUDENT_TABS;
   const isTabActive = (item: NavItem) => {
@@ -390,11 +340,12 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
   const activeTitle =
-    activeTabs.find(t => isTabActive(t))?.label ||
+    activeTabs.find((t) => isTabActive(t))?.label ||
     (isTeacherRoute ? "Faculty Workspace" : "Student Workspace");
 
   const currentUser = isTeacherRoute ? facultyUser : studentUser;
   const displayName = currentUser?.name || (isTeacherRoute ? "Faculty Educator" : "Student");
+  const firstName = displayName.trim().split(" ")[0] || "Learner";
   const displayEmail =
     currentUser?.email || (isTeacherRoute ? "faculty@gurucool.edu" : "student@gurucool.edu");
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || (isTeacherRoute ? "F" : "S");
@@ -402,24 +353,197 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
   const handleSignOut = async () => {
     triggerHaptic("MEDIUM");
+    setProfileMenuOpen(false);
+    setDrawerOpen(false);
     try {
       sessionStorage.clear();
       setStudentUser(null);
       setFacultyUser(null);
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {}
-    // Push "/" then "/login" using Next router so "/" is always in history behind "/login"
     router.push("/login");
+  };
+
+  const openGuruAi = (prompt?: string) => {
+    setDrawerOpen(false);
+    setProfileMenuOpen(false);
+    window.dispatchEvent(new CustomEvent("open-guru-ai", { detail: { prompt } }));
   };
 
   const presenceDotColor =
     presence === "Available"
-      ? "bg-emerald-400"
+      ? "bg-emerald-500"
       : presence === "Busy"
-      ? "bg-amber-400"
+      ? "bg-amber-500"
       : "bg-slate-400";
 
   const isDarkTheme = themeMode === "dark";
+
+  const badgeClasses: Record<string, string> = {
+    emerald: "bg-emerald-600 text-white",
+    indigo: "bg-indigo-600 text-white",
+    amber: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
+    rose: "bg-rose-600 text-white",
+  };
+
+  const studentDrawerLinks: DrawerLink[] = [
+    {
+      label: "Study Home",
+      href: "/dashboard",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Live Classes",
+      href: "/dashboard/player",
+      badge: { text: "Live", tone: "emerald" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="2.5" y="5.5" width="13.5" height="13" rx="3" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16 10l5.2-3.1A.8.8 0 0122.4 7.6v8.8a.8.8 0 01-1.2.7L16 14v-4z" />
+        </svg>
+      ),
+    },
+    {
+      label: "My Courses & Notes",
+      href: "/dashboard/curriculum",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6.5A2.5 2.5 0 016.5 4H20v16H6.5A2.5 2.5 0 014 17.5v-11zM8 4v16" />
+        </svg>
+      ),
+    },
+    {
+      label: "Test Series & Quizzes",
+      href: "/dashboard/assessments",
+      badge: { text: "Popular", tone: "emerald" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="5" y="3.5" width="14" height="17" rx="2.5" />
+          <path strokeLinecap="round" d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5" />
+        </svg>
+      ),
+    },
+    {
+      label: "Doubt Desk",
+      href: "/dashboard/doubts",
+      badge: { text: "AI + Faculty", tone: "amber" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6.5 6.5 0 00-4 11.6c.7.55 1 1.2 1 2.15V17h6v-.25c0-.95.3-1.6 1-2.15A6.5 6.5 0 0012 3z" />
+        </svg>
+      ),
+    },
+    {
+      label: "All Batches & Catalog",
+      href: "/dashboard/catalog",
+      badge: { text: "New", tone: "amber" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" />
+        </svg>
+      ),
+    },
+    {
+      label: "1-on-1 Mentor Hubs",
+      href: "/dashboard/forum",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M20 11.5c0 4.14-3.58 7.5-8 7.5a8.4 8.4 0 01-3.32-.67L4 19.5l1.2-3.55A7.18 7.18 0 014 11.5C4 7.36 7.58 4 12 4s8 3.36 8 7.5z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Plans & Billing",
+      href: "/dashboard/billing",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+          <path strokeLinecap="round" d="M3 10h18M7 14.5h4" />
+        </svg>
+      ),
+    },
+    {
+      label: "Help & Support",
+      href: "/dashboard/support",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <circle cx="12" cy="12" r="9" />
+          <path strokeLinecap="round" d="M9.5 9.5a2.5 2.5 0 015 .8c0 1.4-2.5 1.9-2.5 3.2M12 17h.01" />
+        </svg>
+      ),
+    },
+  ];
+
+  const teacherDrawerLinks: DrawerLink[] = [
+    {
+      label: "Faculty Command",
+      href: "/teacher",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Live Classes",
+      href: "/teacher/live-classes",
+      badge: { text: "Live", tone: "rose" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="2.5" y="5.5" width="13.5" height="13" rx="3" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16 10l5.2-3.1A.8.8 0 0122.4 7.6v8.8a.8.8 0 01-1.2.7L16 14v-4z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Syllabus & Quizzes",
+      href: "/teacher/curriculum",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6.5A2.5 2.5 0 016.5 4H20v16H6.5A2.5 2.5 0 014 17.5v-11zM8 4v16" />
+        </svg>
+      ),
+    },
+    {
+      label: "Student Doubt Queue",
+      href: "/teacher/doubts",
+      badge: { text: "AI Assist", tone: "indigo" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6.5 6.5 0 00-4 11.6c.7.55 1 1.2 1 2.15V17h6v-.25c0-.95.3-1.6 1-2.15A6.5 6.5 0 0012 3z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Resolution Center",
+      href: "/teacher/resolution-center",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M20 11.5c0 4.14-3.58 7.5-8 7.5a8.4 8.4 0 01-3.32-.67L4 19.5l1.2-3.55A7.18 7.18 0 014 11.5C4 7.36 7.58 4 12 4s8 3.36 8 7.5z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Broadcast Studio",
+      href: "/teacher/studio",
+      badge: { text: "Studio", tone: "amber" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <circle cx="12" cy="12" r="3" />
+          <path strokeLinecap="round" d="M6.3 17.7a8 8 0 010-11.4M17.7 6.3a8 8 0 010 11.4" />
+        </svg>
+      ),
+    },
+  ];
+
+  const drawerLinks = isTeacherRoute ? teacherDrawerLinks : studentDrawerLinks;
 
   return (
     <div className={`${showAppChrome ? "gc-mobile-shell-active" : ""} gc-theme-${themeMode}`}>
@@ -430,101 +554,91 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         </div>
       )}
 
-      {/* Login and Register now render their own integrated daylight navigation header */}
-
-      {/* BROADENED 64PX NATIVE HEADER WITH WORKING THEME SWITCHER & PROFILE AVATAR */}
       {showAppChrome && (
         <header
           className={`gc-ios-topbar ${
             isDarkTheme ? "gc-ios-topbar-dark" : "gc-ios-topbar-light"
           }`}
         >
-          <div
-            className="flex items-center gap-3 min-w-0 cursor-pointer"
-            onClick={() => {
-              triggerHaptic("LIGHT");
-              router.push(isTeacherRoute ? "/teacher" : "/dashboard");
-            }}
-          >
-            <img
-              src="/gurucool-logo.svg"
-              alt="GuruCool"
-              className="w-10 h-10 rounded-2xl object-cover border border-indigo-400/40 shadow-md flex-shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
-                  GuruCool
-                </span>
-                <span
-                  className={`text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${
-                    isTeacherRoute
-                      ? "bg-pink-500/15 text-pink-500"
-                      : "bg-indigo-500/15 text-indigo-400"
-                  }`}
-                >
-                  {activeRole}
-                </span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("LIGHT");
+                setProfileMenuOpen(false);
+                setDrawerOpen(true);
+              }}
+              aria-label="Open Navigation Menu"
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+                isDarkTheme
+                  ? "bg-slate-800/80 border-slate-700/80 text-slate-200 hover:bg-slate-800"
+                  : "bg-slate-100/90 border-slate-200/90 text-slate-700 hover:bg-slate-200/70"
+              }`}
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
+                <path strokeLinecap="round" d="M4 7h16M4 12h12M4 17h16" />
+              </svg>
+            </button>
+
+            <div
+              className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+              onClick={() => {
+                triggerHaptic("LIGHT");
+                router.push(isTeacherRoute ? "/teacher" : "/dashboard");
+              }}
+            >
+              <img
+                src="/gurucool-logo.svg"
+                alt="GuruCool"
+                className="w-9 h-9 rounded-xl object-cover border border-indigo-400/30 shadow-xs shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                    GuruCool
+                  </span>
+                  <span
+                    className={`text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${
+                      isTeacherRoute
+                        ? "bg-rose-500/15 text-rose-500"
+                        : "bg-indigo-500/15 text-indigo-500"
+                    }`}
+                  >
+                    {activeRole}
+                  </span>
+                </div>
+                <h1 className="text-[15px] font-black tracking-tight truncate leading-tight">
+                  {activeTitle}
+                </h1>
               </div>
-              <h1 className="text-base font-black tracking-tight truncate leading-tight">
-                {activeTitle}
-              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Working Light / Dark Theme Toggle Button */}
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              className={`h-9 px-3 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 border transition-all ${
-                isDarkTheme
-                  ? "bg-slate-800/90 text-amber-300 border-slate-700"
-                  : "bg-slate-100 text-slate-800 border-slate-200"
-              }`}
-              aria-label="Toggle Light or Dark Mode"
-            >
-              {isDarkTheme ? (
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <circle cx="12" cy="12" r="4" />
-                  <path strokeLinecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-                </svg>
-              ) : (
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-                </svg>
-              )}
-              <span className="hidden xs:inline">{isDarkTheme ? "Light" : "Dark"}</span>
-            </button>
-
-            {/* Role-Accurate Profile Pill */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 triggerHaptic("MEDIUM");
-                setProfileMenuOpen(prev => !prev);
+                setDrawerOpen(false);
+                setProfileMenuOpen((prev) => !prev);
               }}
               className={`relative flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border transition-all ${
-                isTeacherRoute
-                  ? "bg-pink-500/10 hover:bg-pink-500/20 border-pink-500/30"
-                  : "bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-400/30"
+                isDarkTheme
+                  ? "bg-slate-800/90 hover:bg-slate-800 border-slate-700"
+                  : "bg-white hover:bg-slate-50 border-slate-200/90 shadow-xs"
               }`}
               aria-label="Open Profile Menu"
             >
-              <div className="relative w-8 h-8 shrink-0">
+              <div className="relative w-7 h-7 shrink-0">
                 <div
-                  className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center overflow-hidden shadow-sm ${
+                  className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center overflow-hidden ${
                     isTeacherRoute
-                      ? "bg-gradient-to-br from-pink-500 to-rose-500 text-white"
-                      : "bg-gradient-to-br from-teal-200 to-emerald-300 text-slate-900"
+                      ? "bg-gradient-to-br from-rose-500 to-indigo-600 text-white"
+                      : "bg-gradient-to-br from-indigo-600 to-violet-500 text-white"
                   }`}
                 >
                   {currentUser?.avatarUrl ? (
-                    <img
-                      src={currentUser.avatarUrl}
-                      alt={displayName}
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={currentUser.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
                   ) : (
                     avatarInitial
                   )}
@@ -535,113 +649,370 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                   } ${presenceDotColor}`}
                 />
               </div>
-              <span className="text-xs font-extrabold max-w-[84px] truncate">
-                {displayName.split(" ")[0]}
-              </span>
-              <span className="text-[10px] opacity-70">▾</span>
+              <span className="text-xs font-extrabold max-w-[76px] truncate">{firstName}</span>
+              <svg className="w-3.5 h-3.5 opacity-60" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
+              </svg>
             </button>
           </div>
         </header>
       )}
 
-      {/* TOP-RIGHT QUICK PROFILE CARD POPOVER */}
-      {showAppChrome && profileMenuOpen && (
-        <div
-          className="fixed inset-0 z-[9500] bg-black/40 backdrop-blur-[2px]"
-          onClick={() => setProfileMenuOpen(false)}
-        >
-          <div
-            className="fixed top-[70px] right-3 w-[calc(100vw-24px)] max-w-[330px] rounded-3xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150"
-            onClick={e => e.stopPropagation()}
+      {/* PHYSICS WALLAH–STYLE LEFT SLIDE-OUT NAVIGATION DRAWER */}
+      <AnimatePresence>
+        {showAppChrome && drawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[9600] bg-slate-950/55 backdrop-blur-[2px]"
+            onClick={() => setDrawerOpen(false)}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <img src="/gurucool-logo.svg" alt="GuruCool" className="w-6 h-6 rounded-full" />
-                <span className="text-sm font-black text-slate-900">GuruCool</span>
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", stiffness: 360, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+              className="h-full w-[82vw] max-w-[320px] bg-white dark:bg-[#101420] text-slate-900 dark:text-slate-100 shadow-2xl flex flex-col border-r border-slate-200/80 dark:border-white/10"
+            >
+              <div className="px-5 pt-6 pb-4">
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      router.push(profilePath);
+                    }}
+                    className="flex items-center gap-3.5 min-w-0 text-left group"
+                  >
+                    <div className="relative w-12 h-12 shrink-0">
+                      <div
+                        className={`w-12 h-12 rounded-full font-black text-lg flex items-center justify-center overflow-hidden shadow-sm ${
+                          isTeacherRoute
+                            ? "bg-gradient-to-br from-rose-500 to-indigo-600 text-white"
+                            : "bg-gradient-to-br from-indigo-600 to-sky-500 text-white"
+                        }`}
+                      >
+                        {currentUser?.avatarUrl ? (
+                          <img src={currentUser.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                        ) : (
+                          avatarInitial
+                        )}
+                      </div>
+                      <span
+                        className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-[#101420] ${presenceDotColor}`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[17px] font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                        Hi, {firstName}
+                      </p>
+                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 transition-colors">
+                        View profile →
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="Close Menu"
+                    className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300 flex items-center justify-center shrink-0"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    router.push(isTeacherRoute ? "/teacher/curriculum" : "/dashboard/curriculum");
+                  }}
+                  className="mt-4 w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors text-left"
+                >
+                  <span className="flex items-center gap-2.5 text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                    <svg className="w-4 h-4 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12l-1 13H7L6 7zM9 7V5a3 3 0 016 0v2" />
+                    </svg>
+                    <span>{isTeacherRoute ? "My Active Batches" : "My Enrolled Courses"}</span>
+                  </span>
+                  <svg className="w-4 h-4 text-slate-400" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3.5L10.5 8L6 12.5" />
+                  </svg>
+                </button>
               </div>
-              <div className="flex items-center gap-2">
+
+              <div className="h-px bg-slate-100 dark:bg-white/10 mx-5" />
+
+              <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => openGuruAi()}
+                  className="mb-3 w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl bg-gradient-to-r from-indigo-50 via-sky-50/80 to-violet-50 dark:from-indigo-500/15 dark:via-violet-500/15 dark:to-sky-500/10 border border-indigo-200/70 dark:border-indigo-400/20 text-left group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 3l2.1 6.1L20 11.2l-5.9 2.1L12 19.4l-2.1-6.1L4 11.2l5.9-2.1L12 3z" />
+                      </svg>
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-extrabold text-slate-900 dark:text-white truncate">
+                        {isTeacherRoute ? "GuruAI Faculty Co-Pilot" : "Ask GuruAI Mentor"}
+                      </p>
+                      <p className="text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-300 truncate">
+                        Instant 24/7 personalized AI
+                      </p>
+                    </div>
+                  </div>
+                  <svg className="w-4 h-4 text-indigo-500 shrink-0 group-hover:translate-x-0.5 transition-transform" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3.5L10.5 8L6 12.5" />
+                  </svg>
+                </button>
+
+                <div className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.04]">
+                  <div className="flex items-center gap-3 text-slate-700 dark:text-slate-200">
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                    <span className="text-[13.5px] font-semibold">Dark Mode</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isDarkTheme}
+                    onClick={handleToggleTheme}
+                    className={`relative w-11 h-6 rounded-full transition-colors p-0.5 ${
+                      isDarkTheme ? "bg-indigo-600" : "bg-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                        isDarkTheme ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {drawerLinks.map((item) => {
+                  const active = item.href ? pathname === item.href : false;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic("LIGHT");
+                        setDrawerOpen(false);
+                        if (item.action === "AI") openGuruAi();
+                        else if (item.href) router.push(item.href);
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                        active
+                          ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span className="shrink-0 opacity-85">{item.icon}</span>
+                        <span className="text-[13.5px] font-semibold truncate">{item.label}</span>
+                      </span>
+                      {item.badge && (
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-tight shrink-0 ${
+                            badgeClasses[item.badge.tone]
+                          }`}
+                        >
+                          {item.badge.text}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="p-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <img src="/gurucool-logo.svg" alt="GuruCool" className="w-5 h-5 rounded-md" />
+                  <span className="text-[11px] font-bold text-slate-400 truncate">
+                    GuruCool • GnOvATech
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 text-xs font-bold transition-colors"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors shrink-0"
                 >
                   Sign out
                 </button>
+              </div>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* REDESIGNED EXECUTIVE PROFILE POPOVER */}
+      <AnimatePresence>
+        {showAppChrome && profileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 z-[9500] bg-slate-950/35 backdrop-blur-[2px]"
+            onClick={() => setProfileMenuOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.96 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="fixed top-[68px] right-3 w-[calc(100vw-24px)] max-w-[320px] rounded-2xl bg-white dark:bg-[#141824] text-slate-900 dark:text-slate-100 shadow-[0_24px_60px_rgba(15,23,42,0.28)] border border-slate-200/90 dark:border-white/10 overflow-hidden"
+            >
+              <div className="p-4 bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 dark:from-[#191F30] dark:via-[#141824] dark:to-indigo-950/30 border-b border-slate-100 dark:border-white/10">
+                <div className="flex items-center gap-3.5">
+                  <div className="relative w-12 h-12 shrink-0">
+                    <div
+                      className={`w-12 h-12 rounded-2xl font-black text-lg flex items-center justify-center overflow-hidden shadow-sm ${
+                        isTeacherRoute
+                          ? "bg-gradient-to-br from-rose-500 to-indigo-600 text-white"
+                          : "bg-gradient-to-br from-indigo-600 to-violet-600 text-white"
+                      }`}
+                    >
+                      {currentUser?.avatarUrl ? (
+                        <img src={currentUser.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                      ) : (
+                        avatarInitial
+                      )}
+                    </div>
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#141824] ${presenceDotColor}`}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
+                      {displayName}
+                    </h3>
+                    <span
+                      className={`inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase tracking-wider ${
+                        isTeacherRoute
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                          : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                      {isTeacherRoute ? "Verified Faculty" : "Verified Student"}
+                    </span>
+                    <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-1">
+                      {displayEmail}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 p-1 rounded-xl bg-slate-100 dark:bg-black/30 border border-slate-200/70 dark:border-white/5 grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { key: "Available", dot: "bg-emerald-500" },
+                      { key: "Busy", dot: "bg-amber-500" },
+                      { key: "Offline", dot: "bg-slate-400" },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = presence === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic("LIGHT");
+                          setPresence(opt.key);
+                        }}
+                        className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                          selected
+                            ? "bg-white dark:bg-[#232A3E] text-slate-900 dark:text-white shadow-xs"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${opt.dot}`} />
+                        <span>{opt.key}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-2 space-y-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setProfileMenuOpen(false);
                     router.push(profilePath);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.05] transition-colors"
                 >
-                  Full Profile
+                  <span className="flex items-center gap-2.5 text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                    <svg className="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <circle cx="12" cy="8" r="4" />
+                      <path strokeLinecap="round" d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" />
+                    </svg>
+                    <span>Manage Full Profile</span>
+                  </span>
+                  <svg className="w-4 h-4 text-slate-400" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3.5L10.5 8L6 12.5" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openGuruAi()}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.05] transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                    <svg className="w-4 h-4 text-violet-500" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6z" />
+                    </svg>
+                    <span>{isTeacherRoute ? "Open Faculty AI Co-Pilot" : "Ask GuruAI Mentor"}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-[10px] font-extrabold">
+                    24/7
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleTheme}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.05] transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                    <svg className="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                    <span>Appearance</span>
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {isDarkTheme ? "Dark" : "Light"}
+                  </span>
                 </button>
               </div>
-            </div>
 
-            <div className="flex items-center gap-3.5">
-              <div
-                className={`relative w-14 h-14 rounded-full font-black text-xl flex items-center justify-center flex-shrink-0 overflow-hidden ${
-                  isTeacherRoute
-                    ? "bg-pink-100 text-pink-700"
-                    : "bg-teal-100 text-teal-900"
-                }`}
-              >
-                {currentUser?.avatarUrl ? (
-                  <img
-                    src={currentUser.avatarUrl}
-                    alt={displayName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  avatarInitial
-                )}
-                <span
-                  className={`absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${presenceDotColor}`}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-black text-slate-900 truncate">{displayName}</h3>
-                <p
-                  className={`text-[10px] font-extrabold uppercase tracking-widest ${
-                    isTeacherRoute ? "text-pink-600" : "text-indigo-600"
-                  }`}
+              <div className="p-2 border-t border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-black/20">
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-extrabold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors"
                 >
-                  {isTeacherRoute ? "VERIFIED FACULTY" : "VERIFIED STUDENT"}
-                </p>
-                <p className="text-xs text-slate-500 truncate mt-0.5">{displayEmail}</p>
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+                  </svg>
+                  <span>Sign out of GuruCool</span>
+                </button>
               </div>
-            </div>
-
-            <div className="bg-slate-50 rounded-2xl p-2 border border-slate-200/70 flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 pl-2">Presence</span>
-              <div className="flex items-center gap-1">
-                {(["Available", "Busy", "Offline"] as const).map(statusOption => (
-                  <button
-                    key={statusOption}
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic("LIGHT");
-                      setPresence(statusOption);
-                    }}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all ${
-                      presence === statusOption
-                        ? "bg-white text-slate-900 shadow-sm border border-slate-200/80"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {statusOption === "Available" && "🟢 "}
-                    {statusOption === "Busy" && "🟠 "}
-                    {statusOption === "Offline" && "⚪ "}
-                    {statusOption}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <motion.div
         key={pathname}
@@ -659,7 +1030,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
             isDarkTheme ? "gc-ios-tabbar-dark" : "gc-ios-tabbar-light"
           }`}
         >
-          {activeTabs.map(tab => {
+          {activeTabs.map((tab) => {
             const active = isTabActive(tab);
             return (
               <button
@@ -692,7 +1063,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
           })}
         </nav>
       )}
-    
+
       <FloatingAiBuddy />
     </div>
   );

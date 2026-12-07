@@ -7,6 +7,15 @@ import { GoalStreakStrip } from "@/components/GoalStreakStrip";
 
 type InsightTab = "OVERVIEW" | "FACULTY" | "BATCH" | "PLAN";
 
+function friendlyLearnerTier(label?: string) {
+  if (!label) return "Active Learner";
+  if (label.toLowerCase().includes("accelerated")) return "Top Performer";
+  if (label.toLowerCase().includes("deliberate") || label.toLowerCase().includes("methodical")) {
+    return "Steady Achiever";
+  }
+  return label;
+}
+
 export default function StudentStudyHomePage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -41,7 +50,7 @@ export default function StudentStudyHomePage() {
     return (
       <div className="p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto space-y-5">
         <div className="h-11 w-full rounded-2xl gc-skeleton" />
-        <div className="h-12 w-full rounded-2xl gc-skeleton" />
+        <div className="h-32 w-full rounded-3xl gc-skeleton" />
         <div className="grid grid-cols-3 gap-3">
           <div className="h-24 rounded-2xl gc-skeleton" />
           <div className="h-24 rounded-2xl gc-skeleton" />
@@ -63,50 +72,105 @@ export default function StudentStudyHomePage() {
     (data?.liveClassTelemetry?.attendedClasses || 0) * 30 +
     (studentVec?.compositeIndex || 0) * 2;
 
-  const masteryPct = Math.min(100, Math.max(0, studentVec?.bktMasteryPct ?? 45));
+  const readinessPct = Math.min(100, Math.max(0, studentVec?.bktMasteryPct ?? 45));
   const ringRadius = 34;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference - (masteryPct / 100) * ringCircumference;
+  const ringOffset = ringCircumference - (readinessPct / 100) * ringCircumference;
+  const topPct = Math.max(1, 100 - (ml?.percentile || 100) + 1);
+  const focusSubjectName = primaryFocus?.subjectName || subjects[0]?.subjectName || "my subjects";
+
+  const aiQuickActions = [
+    {
+      label: "Build Today's Plan",
+      prompt: "Look at my enrolled subjects, scores, and pending work, and give me a simple step-by-step study plan for today.",
+    },
+    {
+      label: `5-MCQ Quiz (${focusSubjectName})`,
+      prompt: `Give me a quick 5-question practice quiz on ${focusSubjectName} with answers at the end.`,
+    },
+    {
+      label: "Revise Weak Spots",
+      prompt: "Based on my recent progress, tell me which topic I should revise first today and explain it simply.",
+    },
+    {
+      label: "Exam Cheat Card",
+      prompt: `Give me the top exam formulas and memory shortcuts for ${focusSubjectName}.`,
+    },
+  ];
 
   return (
     <div className="relative min-h-full">
-      {/* SOFT ATMOSPHERIC TOP WASH (Matches PW's breezy native depth without visual clutter) */}
       <div className="pointer-events-none absolute top-0 left-0 right-0 h-56 bg-gradient-to-b from-indigo-100/65 via-sky-50/40 to-transparent dark:from-indigo-950/40 dark:via-slate-900/20 dark:to-transparent" />
 
       <div className="relative z-10 p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto pb-28 space-y-6">
-        {/* 1. GOAL SELECTOR + STREAK + MASTERY XP */}
         <GoalStreakStrip role="STUDENT" xp={computedXp} />
 
-        {/* 2. INTERACTIVE "ASK GURU-AI" LAUNCHER BAR */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            launchGuruAi(quickPrompt.trim() || undefined);
-          }}
-          className="flex items-center gap-2 p-1.5 pl-3.5 rounded-2xl bg-white/95 dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 shadow-[0_6px_22px_rgba(79,70,229,0.08)]"
-        >
-          <span className="w-7 h-7 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
-            </svg>
-          </span>
-          <input
-            type="text"
-            value={quickPrompt}
-            onChange={(e) => setQuickPrompt(e.target.value)}
-            placeholder="Ask GuruAI any doubt, formula, or topic..."
-            className="flex-1 bg-transparent text-xs sm:text-sm font-medium text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none py-2"
-          />
-          <motion.button
-            type="submit"
-            whileTap={{ scale: 0.94 }}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shrink-0"
-          >
-            Ask AI
-          </motion.button>
-        </form>
+        {/* PERSONALIZED GURU-AI STUDY COACH CARD */}
+        <section className="rounded-3xl bg-slate-950 text-white p-4 sm:p-5 shadow-[0_18px_42px_rgba(15,23,42,0.22)] border border-indigo-400/20 relative overflow-hidden">
+          <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-indigo-500/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 -left-16 w-40 h-40 rounded-full bg-sky-500/20 blur-3xl" />
 
-        {/* 3. TACTILE 3-TILE QUICK ACTION DECK */}
+          <div className="relative z-10 space-y-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center shadow-md shrink-0">
+                <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 3.5L14.1 9.7L20.3 11.8L14.1 13.9L12 20.1L9.9 13.9L3.7 11.8L9.9 9.7L12 3.5Z" />
+                </svg>
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-sm sm:text-base font-extrabold tracking-tight">
+                    GuruAI Study Coach
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9.5px] font-extrabold uppercase tracking-wider">
+                    Synced
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Knows your subjects, scores &amp; syllabus notes—ask anything in English or Hinglish
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                launchGuruAi(quickPrompt.trim() || undefined);
+              }}
+              className="flex items-center gap-2 p-1.5 pl-3.5 rounded-2xl bg-white/10 border border-white/15 focus-within:border-indigo-400 transition-colors"
+            >
+              <input
+                type="text"
+                value={quickPrompt}
+                onChange={(e) => setQuickPrompt(e.target.value)}
+                placeholder="Ask a doubt, formula, or request a practice quiz..."
+                className="flex-1 bg-transparent text-xs sm:text-sm font-medium text-white placeholder:text-slate-300/75 focus:outline-none py-1.5"
+              />
+              <motion.button
+                type="submit"
+                whileTap={{ scale: 0.94 }}
+                className="px-3.5 py-2 rounded-xl bg-white text-slate-950 hover:bg-indigo-50 text-xs font-extrabold shrink-0 transition-colors"
+              >
+                Ask AI →
+              </motion.button>
+            </form>
+
+            <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pt-0.5">
+              {aiQuickActions.map((act) => (
+                <button
+                  key={act.label}
+                  type="button"
+                  onClick={() => launchGuruAi(act.prompt)}
+                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-[11px] font-bold text-indigo-100 whitespace-nowrap transition-colors shrink-0"
+                >
+                  ✦ {act.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* TACTILE 3-TILE QUICK ACTION DECK */}
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           <motion.div whileTap={{ scale: 0.96 }}>
             <Link
@@ -174,7 +238,7 @@ export default function StudentStudyHomePage() {
           </motion.div>
         </div>
 
-        {/* 4. HORIZONTAL SNAP-SCROLL CAROUSEL: ACTIVE SUBJECTS & TODAY'S FOCUS */}
+        {/* CONTINUE STUDYING CAROUSEL */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <div>
@@ -182,7 +246,7 @@ export default function StudentStudyHomePage() {
                 Continue Studying
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Swipe across your enrolled subjects &amp; daily revision targets
+                Swipe through your overall readiness and active subjects
               </p>
             </div>
             <Link
@@ -194,30 +258,28 @@ export default function StudentStudyHomePage() {
           </div>
 
           <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 hide-scrollbar">
-            {/* Card A: Animated Mastery Ring Snapshot */}
             <motion.div
               whileTap={{ scale: 0.99 }}
               className="w-[86%] sm:w-[340px] shrink-0 snap-start rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 p-5 shadow-[0_8px_28px_rgba(15,23,42,0.05)] flex flex-col justify-between gap-4"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    Study Readiness
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Exam Readiness
                   </span>
                   <h3 className="text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5 truncate">
-                    {studentVec?.clusterLabel || "Active Learner"}
+                    {friendlyLearnerTier(studentVec?.clusterLabel)}
                   </h3>
                   <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-extrabold">
-                      Top {100 - (ml?.percentile || 100) + 1}% Batch
+                      Top {topPct}% in Batch
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold">
-                      {studentVec?.compositeIndex || 0}/100
+                      Score {studentVec?.compositeIndex || 0}/100
                     </span>
                   </div>
                 </div>
 
-                {/* Animated Circular Mastery Ring */}
                 <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
                   <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
                     <circle
@@ -245,26 +307,26 @@ export default function StudentStudyHomePage() {
                     />
                   </svg>
                   <span className="absolute text-sm font-extrabold text-slate-900 dark:text-white">
-                    {masteryPct}%
+                    {readinessPct}%
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-white/10 text-center">
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400">Accuracy</p>
+                  <p className="text-[10px] font-bold text-slate-400">Quiz Score</p>
                   <p className="text-xs font-extrabold text-sky-600 dark:text-sky-400 mt-0.5">
                     {studentVec?.totalActivities > 0 ? `${studentVec.accuracy}%` : "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400">Completed</p>
+                  <p className="text-[10px] font-bold text-slate-400">Work Done</p>
                   <p className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">
                     {studentVec?.completionRate || 0}%
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400">Pace</p>
+                  <p className="text-[10px] font-bold text-slate-400">Consistency</p>
                   <p className="text-xs font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">
                     {studentVec?.totalActivities > 0 ? `${studentVec.velocityScore}%` : "—"}
                   </p>
@@ -272,7 +334,6 @@ export default function StudentStudyHomePage() {
               </div>
             </motion.div>
 
-            {/* Card B+: Enrolled Subject Cards (Peeking Horizontal Swipe!) */}
             {subjects.length > 0 ? (
               subjects.map((sd: any, idx: number) => {
                 const isPriority = primaryFocus?.subjectId === sd.subjectId;
@@ -291,10 +352,10 @@ export default function StudentStudyHomePage() {
                               : "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
                           }`}
                         >
-                          {isPriority ? "Priority Focus Today" : `Subject 0${idx + 1}`}
+                          {isPriority ? "Focus Today" : `Subject 0${idx + 1}`}
                         </span>
                         <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                          {sd.bktMasteryPct}% mastered
+                          {sd.bktMasteryPct}% ready
                         </span>
                       </div>
 
@@ -324,12 +385,17 @@ export default function StudentStudyHomePage() {
                       >
                         Study Now
                       </Link>
-                      <Link
-                        href="/dashboard/forum"
-                        className="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-bold text-xs"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          launchGuruAi(
+                            `Help me revise ${sd.subjectName} step-by-step based on my syllabus notes and recent scores.`
+                          )
+                        }
+                        className="px-3 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs"
                       >
-                        Hub
-                      </Link>
+                        ✦ AI Coach
+                      </button>
                     </div>
                   </motion.div>
                 );
@@ -341,10 +407,10 @@ export default function StudentStudyHomePage() {
                     Get Started
                   </span>
                   <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mt-1">
-                    Enroll in your first batch
+                    Join your first subject
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Browse subjects to unlock notes, live sessions, and mentor hubs.
+                    Enroll in a batch to unlock chapter notes, live classes, and mentor support.
                   </p>
                 </div>
                 <Link
@@ -356,7 +422,6 @@ export default function StudentStudyHomePage() {
               </div>
             )}
 
-            {/* Final Peek Card: Discover More Subjects */}
             <Link
               href="/dashboard/catalog"
               className="w-[62%] sm:w-[220px] shrink-0 snap-start rounded-3xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white p-5 flex flex-col justify-between gap-4 shadow-md"
@@ -367,21 +432,21 @@ export default function StudentStudyHomePage() {
               <div>
                 <h3 className="text-sm font-extrabold">Browse Catalog</h3>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  Join more cohorts &amp; subjects
+                  Join more batches &amp; subjects
                 </p>
               </div>
             </Link>
           </div>
         </section>
 
-        {/* 5. CLEAN "EXPLORE" ACTION LIST WITH SPRING PRESS PHYSICS */}
+        {/* EXPLORE TOOLS */}
         <section className="space-y-3">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
               Explore
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Everything you need for daily prep—zero distractions
+              Everything you need for daily study—clean and distraction-free
             </p>
           </div>
 
@@ -389,8 +454,8 @@ export default function StudentStudyHomePage() {
             {[
               {
                 href: "/dashboard/curriculum",
-                title: "Library & Short Notes",
-                subtitle: "Chapter modules, PDFs, quizzes & assignments",
+                title: "Notes, Chapters & Quizzes",
+                subtitle: "All faculty PDFs, chapter summaries & practice tests",
                 badgeBg: "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300",
                 icon: (
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
@@ -401,7 +466,7 @@ export default function StudentStudyHomePage() {
               {
                 href: "/dashboard/forum",
                 title: "1-on-1 Faculty Mentorship",
-                subtitle: "Private mentor threads & subject cohort channels",
+                subtitle: "Private mentor chats & batch discussion channels",
                 badgeBg: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300",
                 icon: (
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
@@ -411,8 +476,8 @@ export default function StudentStudyHomePage() {
               },
               {
                 href: "/dashboard/doubts",
-                title: "Doubt Resolution Queue",
-                subtitle: "Track open doubts & teacher-verified solutions",
+                title: "Doubt Desk",
+                subtitle: "Track open questions & teacher-verified solutions",
                 badgeBg: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
                 icon: (
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
@@ -423,7 +488,7 @@ export default function StudentStudyHomePage() {
               {
                 href: "/dashboard/catalog",
                 title: "All Batches & Subjects",
-                subtitle: "Discover new GuruCool cohorts and mentors",
+                subtitle: "Discover new GuruCool courses and teachers",
                 badgeBg: "bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300",
                 icon: (
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
@@ -475,16 +540,16 @@ export default function StudentStudyHomePage() {
           </div>
         </section>
 
-        {/* 6. SMART PERFORMANCE BREAKDOWN (SPRING SLIDING TAB BAR) */}
+        {/* PLAIN-ENGLISH STUDY INSIGHTS */}
         <section className="rounded-3xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 shadow-[0_6px_28px_rgba(15,23,42,0.04)] overflow-hidden">
           <div className="px-5 pt-5 border-b border-slate-200/80 dark:border-white/10">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                  Smart Performance Insights
+                  Your Study Insights
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Real-time strengths, faculty advice &amp; daily revision schedule
+                  Clear view of your strong chapters, revision items &amp; daily goals
                 </p>
               </div>
               <button
@@ -492,7 +557,7 @@ export default function StudentStudyHomePage() {
                 onClick={fetchMLInsights}
                 className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
               >
-                Sync ↻
+                Refresh ↻
               </button>
             </div>
 
@@ -500,7 +565,7 @@ export default function StudentStudyHomePage() {
               {(
                 [
                   { id: "OVERVIEW", label: "Strengths" },
-                  { id: "FACULTY", label: "Faculty Advisor" },
+                  { id: "FACULTY", label: "Mentor Tips" },
                   { id: "BATCH", label: "Batch Standing" },
                   { id: "PLAN", label: "Daily Plan" },
                 ] as const
@@ -537,15 +602,15 @@ export default function StudentStudyHomePage() {
                 <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-extrabold text-emerald-900 dark:text-emerald-300">
-                      Strong Areas
+                      What You Know Well
                     </h3>
                     <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                      {ml?.strengths?.length || 0} detected
+                      {ml?.strengths?.length || 0} {(ml?.strengths?.length || 0) === 1 ? "topic" : "topics"}
                     </span>
                   </div>
                   {!ml?.strengths?.length ? (
                     <p className="text-xs text-slate-600 dark:text-slate-400">
-                      Complete a quiz or assignment to highlight your strongest topics.
+                      Complete your first quiz or assignment to highlight your strongest chapters.
                     </p>
                   ) : (
                     ml.strengths.map((st: any, idx: number) => (
@@ -557,7 +622,9 @@ export default function StudentStudyHomePage() {
                           <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400">
                             {st.subjectName}
                           </span>
-                          <p className="text-xs text-slate-700 dark:text-slate-200 mt-0.5">{st.detail}</p>
+                          <p className="text-xs text-slate-700 dark:text-slate-200 mt-0.5 leading-relaxed">
+                            {st.detail}
+                          </p>
                         </div>
                         <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold shrink-0">
                           {st.metric}
@@ -570,31 +637,46 @@ export default function StudentStudyHomePage() {
                 <div className="p-4 rounded-2xl bg-rose-50/50 dark:bg-rose-500/10 border border-rose-200/70 dark:border-rose-500/20 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-extrabold text-rose-900 dark:text-rose-300">
-                      Needs Quick Revision
+                      Needs Quick Attention
                     </h3>
                     <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                      {ml?.weaknesses?.length || 0} items
+                      {ml?.weaknesses?.length || 0} {(ml?.weaknesses?.length || 0) === 1 ? "item" : "items"}
                     </span>
                   </div>
                   {!ml?.weaknesses?.length ? (
                     <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      Zero overdue gaps right now—keep up the consistency!
+                      You are completely caught up—no pending gaps right now!
                     </p>
                   ) : (
                     ml.weaknesses.map((wk: any, idx: number) => (
                       <div
                         key={idx}
-                        className="p-3 rounded-xl bg-white dark:bg-black/25 border border-rose-100 dark:border-white/5 flex items-start justify-between gap-2"
+                        className="p-3 rounded-xl bg-white dark:bg-black/25 border border-rose-100 dark:border-white/5 space-y-2"
                       >
-                        <div>
-                          <span className="text-[10px] font-extrabold uppercase text-rose-600 dark:text-rose-400">
-                            {wk.subjectName}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-extrabold uppercase text-rose-600 dark:text-rose-400">
+                              {wk.subjectName}
+                            </span>
+                            <p className="text-xs text-slate-700 dark:text-slate-200 mt-0.5 leading-relaxed">
+                              {wk.detail}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 text-[10px] font-bold shrink-0">
+                            {wk.metric}
                           </span>
-                          <p className="text-xs text-slate-700 dark:text-slate-200 mt-0.5">{wk.detail}</p>
                         </div>
-                        <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 text-[10px] font-bold shrink-0">
-                          {wk.metric}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            launchGuruAi(
+                              `Help me clear this ${wk.subjectName} gap quickly: ${wk.detail}`
+                            )
+                          }
+                          className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        >
+                          ✦ Revise this with GuruAI →
+                        </button>
                       </div>
                     ))
                   )}
@@ -605,7 +687,7 @@ export default function StudentStudyHomePage() {
             {activeTab === "FACULTY" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {!subjects.length ? (
-                  <p className="text-xs text-slate-500">Enroll in a subject to receive mentor recommendations.</p>
+                  <p className="text-xs text-slate-500">Enroll in a subject to receive personalized mentor tips.</p>
                 ) : (
                   subjects.map((sd: any) => {
                     const trig = sd.facultyTrigger;
@@ -631,11 +713,22 @@ export default function StudentStudyHomePage() {
                           </p>
                         </div>
                         <div className="flex gap-2">
-                          <Link href="/dashboard/doubts" className="flex-1 text-center py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">
-                            Post Doubt
-                          </Link>
-                          <Link href="/dashboard/forum" className="flex-1 text-center py-2 rounded-xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 font-bold text-xs">
-                            1-on-1 Meet
+                          <button
+                            type="button"
+                            onClick={() =>
+                              launchGuruAi(
+                                `Explain "${trig.topicToDiscuss}" in ${sd.subjectName} clearly before I meet Prof. ${trig.teacherName}.`
+                              )
+                            }
+                            className="flex-1 text-center py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white font-bold text-xs"
+                          >
+                            ✦ Prep with AI
+                          </button>
+                          <Link
+                            href="/dashboard/doubts"
+                            className="flex-1 text-center py-2 rounded-xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 font-bold text-xs"
+                          >
+                            Ask Faculty
                           </Link>
                         </div>
                       </div>
@@ -654,7 +747,9 @@ export default function StudentStudyHomePage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">{tier.label}</h4>
+                        <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          {friendlyLearnerTier(tier.label)}
+                        </h4>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{tier.description}</p>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold shrink-0">
@@ -674,7 +769,9 @@ export default function StudentStudyHomePage() {
                                   : "bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200"
                               }`}
                             >
-                              <span>{st.studentName} {isMe ? "(You)" : ""}</span>
+                              <span>
+                                {st.studentName} {isMe ? "(You)" : ""}
+                              </span>
                               <span>{st.compositeIndex}/100</span>
                             </div>
                           );
@@ -689,7 +786,7 @@ export default function StudentStudyHomePage() {
             {activeTab === "PLAN" && (
               <div className="space-y-2.5">
                 {!subjects.length ? (
-                  <p className="text-xs text-slate-500">Enroll in a subject to generate your daily study plan.</p>
+                  <p className="text-xs text-slate-500">Enroll in a subject to unlock your daily study plan.</p>
                 ) : (
                   subjects.map((sd: any) => (
                     <div
@@ -701,12 +798,25 @@ export default function StudentStudyHomePage() {
                           {sd.subjectName}
                         </h4>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Review window: {sd.optimalReviewWindow} • Next forecast: {sd.predictedNextScorePct}%
+                          Best review window: {sd.optimalReviewWindow} • Projected next score: {sd.predictedNextScorePct}%
                         </p>
                       </div>
-                      <span className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
-                        {sd.recommendedDailyHours} hrs/day
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
+                          {sd.recommendedDailyHours} hrs/day
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            launchGuruAi(
+                              `Start a focused ${sd.recommendedDailyHours}-hour revision session for ${sd.subjectName} with key takeaways and 3 quick questions.`
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-bold"
+                        >
+                          Start with AI →
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -715,7 +825,6 @@ export default function StudentStudyHomePage() {
           </div>
         </section>
 
-        {/* 7. WARM EMOTIONAL BRAND SIGN-OFF */}
         <footer className="pt-4 pb-2 px-1">
           <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-400 dark:text-slate-500 leading-snug">
             Padho shaanti se, manzil milegi yahi se...

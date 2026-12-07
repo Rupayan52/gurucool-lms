@@ -640,25 +640,37 @@ export function FloatingAiBuddy() {
       {!isHiddenRoute && !open && (
         <motion.button
           type="button"
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.92 }}
+          whileHover={{ scale: 1.04, y: -2 }}
+          whileTap={{ scale: 0.94 }}
           onClick={() => setOpen(true)}
           aria-label={isTeacherPortal ? "Open GuruAI Faculty Co-Pilot" : "Open GuruAI Study Mentor"}
           style={{ zIndex: 85 }}
-          className={`fixed bottom-[86px] right-4 sm:bottom-6 sm:right-6 flex items-center gap-2 rounded-full bg-gradient-to-tr ${orbGradient} text-white p-3.5 sm:px-4 sm:py-3 border-2 border-white/80 dark:border-indigo-300/40`}
+          className="group fixed bottom-[84px] right-3.5 sm:bottom-6 sm:right-6 flex items-center gap-2.5 pl-2 pr-3.5 py-2 rounded-2xl bg-slate-950/95 dark:bg-[#131826]/95 backdrop-blur-xl text-white border border-white/15 shadow-[0_14px_34px_rgba(15,23,42,0.38)] hover:border-indigo-400/50 transition-all"
         >
-          <span className="relative flex items-center justify-center w-6 h-6">
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-indigo-600" />
-            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+          <span
+            className={`relative w-9 h-9 rounded-xl bg-gradient-to-br ${
+              isTeacherPortal
+                ? "from-rose-500 via-fuchsia-600 to-indigo-600"
+                : "from-indigo-500 via-violet-600 to-sky-500"
+            } flex items-center justify-center shadow-inner shrink-0`}
+          >
+            <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
+            <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.4" strokeDasharray="3 3" />
               <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"
+                d="M12 4.2L13.95 9.85L19.6 11.8L13.95 13.75L12 19.4L10.05 13.75L4.4 11.8L10.05 9.85L12 4.2Z"
+                fill="currentColor"
               />
+              <circle cx="18.2" cy="5.8" r="1.3" fill="currentColor" fillOpacity="0.9" />
             </svg>
           </span>
-          <span className="hidden sm:inline text-xs font-extrabold tracking-tight pr-0.5">
-            {isTeacherPortal ? "Faculty AI" : "GuruAI"}
+          <span className="flex flex-col items-start leading-none pr-0.5">
+            <span className="text-[11.5px] font-extrabold tracking-tight text-white">
+              {isTeacherPortal ? "Faculty AI" : "GuruAI"}
+            </span>
+            <span className="text-[9.5px] font-semibold text-indigo-300 mt-0.5">
+              {isTeacherPortal ? "Co-Pilot" : "Ask Doubt"}
+            </span>
           </span>
         </motion.button>
       )}

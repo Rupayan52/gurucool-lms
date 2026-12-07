@@ -204,7 +204,7 @@ const CENTROIDS: Record<
   "ACCELERATED" | "ANALYTICAL" | "EXPLORER" | "FOUNDATIONAL",
   { acc: number; comp: number; vel: number; label: string }
 > = {
-  ACCELERATED: { acc: 88, comp: 85, vel: 85, label: "Accelerated Synthesizer" },
+  ACCELERATED: { acc: 88, comp: 85, vel: 85, label: "Top Performer" },
   ANALYTICAL: { acc: 85, comp: 70, vel: 55, label: "Deep Analytical Pacer" },
   EXPLORER: { acc: 60, comp: 80, vel: 82, label: "Rapid Concept Explorer" },
   FOUNDATIONAL: { acc: 45, comp: 40, vel: 40, label: "Foundational Guided Builder" }
@@ -387,7 +387,7 @@ export function runPersonalMLPipeline(
 
     if (rawAccuracy !== null && rawAccuracy < 75) {
       focusPriorityScore += Math.round((100 - rawAccuracy) * 0.55);
-      focusReasons.push(`Assessment accuracy is ${rawAccuracy}% (BKT mastery: ${bkt.posteriorMastery}%)`);
+      focusReasons.push(`Recent quiz accuracy is ${rawAccuracy}% (${bkt.posteriorMastery}% topic readiness)`);
     } else if (rawAccuracy === null && totalAssignedItems > 0) {
       focusPriorityScore += 55;
       focusReasons.push(`${totalAssignedItems} pending assessment(s) not yet attempted`);
@@ -442,7 +442,7 @@ export function runPersonalMLPipeline(
         urgency: "IMMEDIATE",
         whenToApproach: "Before attempting the next assessment or module",
         topicToDiscuss: `${missedConcepts[0].quizTitle} — "${missedConcepts[0].questionText}"`,
-        actionReason: `BKT posterior mastery is ${bkt.posteriorMastery}% after missing ${missedConcepts.length} question(s). Approach Prof. ${primaryTeacher.name} to review "${missedConcepts[0].correctOption}".`,
+        actionReason: `You missed ${missedConcepts.length} ${missedConcepts.length === 1 ? "question" : "questions"} here (${bkt.posteriorMastery}% ready). Ask Prof. ${primaryTeacher.name} or GuruAI to review "${missedConcepts[0].correctOption}".`,
         teacherId: primaryTeacher.id,
         teacherName: primaryTeacher.name,
         subjectId: sub.subjectId,
@@ -453,7 +453,7 @@ export function runPersonalMLPipeline(
         urgency: "IMMEDIATE",
         whenToApproach: "Within the next 24–48 hours",
         topicToDiscuss: `${sub.subjectName} Core Rubric & Graded Feedback`,
-        actionReason: `Overall subject accuracy is ${rawAccuracy}% (IRT Ability θ = ${irtTheta}). Request a 1-on-1 walkthrough with Prof. ${primaryTeacher.name}.`,
+        actionReason: `Your current score is ${rawAccuracy}%. A quick 1-on-1 walkthrough with Prof. ${primaryTeacher.name} will strengthen the basics.`,
         teacherId: primaryTeacher.id,
         teacherName: primaryTeacher.name,
         subjectId: sub.subjectId,
@@ -465,7 +465,7 @@ export function runPersonalMLPipeline(
         urgency: "RECOMMENDED",
         whenToApproach: "While preparing your pending submission",
         topicToDiscuss: nextItemTitle,
-        actionReason: `You have ${pendingAssignments.length} pending assignment(s) and ${unattemptedQuizzes.length} unattempted quiz(zes). Clarify constraints with Prof. ${primaryTeacher.name}.`,
+        actionReason: `You have ${pendingAssignments.length} pending ${pendingAssignments.length === 1 ? "assignment" : "assignments"} and ${unattemptedQuizzes.length} ${unattemptedQuizzes.length === 1 ? "quiz" : "quizzes"} left. Message Prof. ${primaryTeacher.name} if you need help.`,
         teacherId: primaryTeacher.id,
         teacherName: primaryTeacher.name,
         subjectId: sub.subjectId,
@@ -478,7 +478,7 @@ export function runPersonalMLPipeline(
         topicToDiscuss: subMat?.latestTopicTitle
           ? `Advanced application of ${subMat.latestTopicTitle}`
           : `Higher-order problems in ${sub.subjectName}`,
-        actionReason: `BKT mastery is ${bkt.posteriorMastery}% with ${bkt.predictedNextSuccess}% predicted success on your next test. Approach Prof. ${primaryTeacher.name} for research-grade problems.`,
+        actionReason: `You are ${bkt.posteriorMastery}% ready and on track for ~${bkt.predictedNextSuccess}% on your next test. Ask Prof. ${primaryTeacher.name} for advanced practice sets.`,
         teacherId: primaryTeacher.id,
         teacherName: primaryTeacher.name,
         subjectId: sub.subjectId,
@@ -544,7 +544,7 @@ export function runPersonalMLPipeline(
     if (sd.accuracy !== null && sd.accuracy >= 80) {
       strengths.push({
         subjectName: sd.subjectName,
-        detail: `High BKT posterior mastery (${sd.bktMasteryPct}%) and IRT latent ability (θ = ${sd.irtTheta}) across ${sd.quizzesAttempted} quiz(zes).`,
+        detail: `Strong grasp (${sd.bktMasteryPct}% readiness) across ${sd.quizzesAttempted} completed ${sd.quizzesAttempted === 1 ? "quiz" : "quizzes"} — great consistency!`,
         metric: `${sd.accuracy}% Mastery`
       });
     }
@@ -552,14 +552,14 @@ export function runPersonalMLPipeline(
       strengths.push({
         subjectName: sd.subjectName,
         detail: `Verified concept mastery on ${concept}`,
-        metric: "BKT Verified"
+        metric: "Strong Topic"
       });
     });
 
     if (sd.accuracy !== null && sd.accuracy < 75) {
       weaknesses.push({
         subjectName: sd.subjectName,
-        detail: `Sub-threshold BKT mastery (${sd.bktMasteryPct}%); requires targeted revision (${sd.recommendedDailyHours} hrs/day recommended).`,
+        detail: `Needs focused revision (${sd.bktMasteryPct}% ready). Spend ~${sd.recommendedDailyHours} hrs/day reviewing key concepts.`,
         metric: `${sd.accuracy}% Score`
       });
     }
@@ -574,7 +574,7 @@ export function runPersonalMLPipeline(
       const pendingCount = sd.assignmentsTotal - sd.assignmentsSubmitted;
       weaknesses.push({
         subjectName: sd.subjectName,
-        detail: `${pendingCount} assigned coursework submission(s) still pending upload.`,
+        detail: `${pendingCount} ${pendingCount === 1 ? "assignment is" : "assignments are"} still pending submission.`,
         metric: `${sd.completionRate}% Completed`
       });
     }
@@ -616,7 +616,7 @@ export function runPersonalMLPipeline(
     category: `Learning Style Adaptation (${learningStyle})`,
     title: `Daily ${dailyGoalHrs}-Hour Cognitive Allocation Plan`,
     tactic: rankedByFocusNeed
-      .map(s => `${s.subjectName}: ${s.recommendedDailyHours} hrs/day (BKT Mastery ${s.bktMasteryPct}%)`)
+      .map(s => `${s.subjectName}: ${s.recommendedDailyHours} hrs/day (${s.bktMasteryPct}% ready)`)
       .join(" • ") || `Complete your baseline subject enrollment to partition your ${dailyGoalHrs} hrs/day target.`,
     impactMetric: `${dailyGoalHrs} hrs/day Budget`
   });
@@ -625,7 +625,7 @@ export function runPersonalMLPipeline(
     strategies.push({
       category: "Bayesian Mastery Optimization",
       title: "Interleaved Retrieval & Spaced Challenge Sets",
-      tactic: `Your BKT mastery (${myVector.bktMasteryPct}%) and IRT ability (θ = ${myVector.irtTheta}) place you in the Accelerated Synthesizer tier. Use interleaved timed problem sets across ${telemetry.enrolledSubjects.map(s => s.subjectName).join(", ")}.`,
+      tactic: `You are performing in the top tier (${myVector.bktMasteryPct}% readiness). Practice mixed timed sets across ${telemetry.enrolledSubjects.map(s => s.subjectName).join(", ")} to stay exam-ready.`,
       impactMetric: "Sustains >92% retention"
     });
   } else if (myVector.clusterId === "ANALYTICAL") {
@@ -637,10 +637,10 @@ export function runPersonalMLPipeline(
     });
   } else if (myVector.clusterId === "EXPLORER") {
     strategies.push({
-      category: "Slip-Rate Reduction (BKT P(S))",
+      category: "Avoid Silly Mistakes",
       title: "Pre-Submission Error-Log Verification",
       tactic: `You complete coursework rapidly (${myVector.completionRate}%), but slip probability reduces accuracy (${myVector.accuracy}%). Verify unit conversions and boundary conditions before submitting quizzes.`,
-      impactMetric: "+18% BKT mastery gain"
+      impactMetric: "+18% score boost"
     });
   } else if (myVector.clusterId === "FOUNDATIONAL") {
     strategies.push({
@@ -653,8 +653,8 @@ export function runPersonalMLPipeline(
     strategies.push({
       category: "Bayesian Prior Calibration",
       title: "Complete Baseline Diagnostic Assessments",
-      tactic: `Your BKT prior is initialized at P(L0) = 45%. Complete your first quiz or assignment so the engine can update your posterior mastery and IRT ability θ.`,
-      impactMetric: "Unlocks full BKT & IRT"
+      tactic: `Complete your first quiz or assignment so GuruCool can map your strong areas and build a personalized revision plan.`,
+      impactMetric: "Unlocks smart insights"
     });
   }
 
@@ -682,14 +682,14 @@ export function runPersonalMLPipeline(
       tiers: [
         {
           id: "ACCELERATED",
-          label: "Accelerated Synthesizer",
-          description: "High BKT posterior mastery (>=80%) paired with rapid syllabus completion velocity.",
+          label: "Top Performer",
+          description: "Strong subject understanding (80%+) paired with steady, consistent chapter progress.",
           students: cohortVectors.filter(v => v.clusterId === "ACCELERATED")
         },
         {
           id: "ANALYTICAL",
           label: "Deep Analytical Pacer",
-          description: "High accuracy and IRT ability θ with methodical, deliberate submission pacing.",
+          description: "High quiz accuracy with calm, thorough preparation and regular submissions.",
           students: cohortVectors.filter(v => v.clusterId === "ANALYTICAL")
         },
         {
