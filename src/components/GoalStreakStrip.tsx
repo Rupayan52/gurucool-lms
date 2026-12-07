@@ -59,7 +59,7 @@ export function GoalStreakStrip({
 
     // Sync authoritative goal from Neon StudentProfile (and prompt once if never set)
     let cancelled = false;
-    fetch("/api/student/profile", { cache: "no-store", headers: { "x-portal-role": "STUDENT" } })
+    fetch("/api/student/profile", { headers: { "x-portal-role": "STUDENT" } })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled || !d) return;

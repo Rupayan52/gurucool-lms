@@ -1,6 +1,7 @@
 "use client";
 import { NavIcon, NavIconName } from "@/components/ui/NavIcons";
 import { FloatingAiBuddy } from "@/components/FloatingAiBuddy";
+import { clearSwrCache, installFastSwrFetch, prewarmPortalData } from "@/lib/fast-cache";
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
@@ -72,6 +73,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const [facultyUser, setFacultyUser] = useState<UserSummary | null>(null);
   const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [backToast, setBackToast] = useState<string | null>(null);
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
   const lastBackPressRef = useRef<number>(0);
   const drawerOpenRef = useRef<boolean>(false);
   const profileMenuOpenRef = useRef<boolean>(false);
@@ -146,72 +148,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   };
 
   useEffect(() => {
-    if (typeof window === "undefined" || (window as any).__gcRoleScopedFetchInstalled) return;
-    (window as any).__gcRoleScopedFetchInstalled = true;
-
-    const nativeFetch = window.fetch.bind(window);
-    const memCache = new Map<
-      string,
-      { body: string; status: number; headers: [string, string][]; ts: number }
-    >();
-
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const method = (init?.method || "GET").toUpperCase();
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-          ? input.toString()
-          : input.url;
-
-      const currentPath = window.location.pathname || "/";
-      const roleScope = currentPath.startsWith("/teacher")
-        ? "FACULTY"
-        : currentPath.startsWith("/dashboard")
-        ? "STUDENT"
-        : "PUBLIC";
-
-      const isUncachedEndpoint =
-        method !== "GET" ||
-        !url.startsWith("/api/") ||
-        url.includes("/api/auth/") ||
-        url.includes("/api/chat") ||
-        url.includes("/api/threads") ||
-        url.includes("/api/app/version") ||
-        init?.cache === "no-store";
-
-      if (isUncachedEndpoint) {
-        if (method !== "GET" && url.startsWith("/api/")) memCache.clear();
-        return nativeFetch(input, init);
-      }
-
-      const cacheKey = `${roleScope}::${url}`;
-      const cached = memCache.get(cacheKey);
-      const now = Date.now();
-
-      const revalidate = () =>
-        nativeFetch(input, init)
-          .then(async (res) => {
-            if (res.ok) {
-              const cloned = res.clone();
-              const body = await cloned.text();
-              const headers: [string, string][] = [];
-              cloned.headers.forEach((v, k) => headers.push([k, v]));
-              memCache.set(cacheKey, { body, status: res.status, headers, ts: Date.now() });
-            }
-            return res;
-          })
-          .catch(() => null);
-
-      if (cached && now - cached.ts < 25000) {
-        revalidate();
-        return new Response(cached.body, { status: cached.status, headers: cached.headers });
-      }
-
-      const freshRes = await revalidate();
-      if (freshRes) return freshRes;
-      return nativeFetch(input, init);
-    };
+    installFastSwrFetch();
   }, []);
 
   useEffect(() => {
@@ -236,24 +173,38 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!showAppChrome) return;
+    installFastSwrFetch();
     const tabs = isTeacherRoute ? TEACHER_TABS : STUDENT_TABS;
     tabs.forEach((t) => {
       try {
         router.prefetch(t.href);
       } catch {}
     });
+    prewarmPortalData(isTeacherRoute ? "FACULTY" : "STUDENT");
   }, [showAppChrome, isTeacherRoute, router]);
 
   useEffect(() => {
     if (!showAppChrome) return;
     let cancelled = false;
+    const roleKey = isTeacherRoute ? "FACULTY" : "STUDENT";
+    const storageKey = `gc_cached_user_${roleKey}`;
+
+    try {
+      const cachedRaw = localStorage.getItem(storageKey);
+      if (cachedRaw) {
+        const cachedUser = JSON.parse(cachedRaw) as UserSummary;
+        if (cachedUser?.name) {
+          if (isTeacherRoute) setFacultyUser(cachedUser);
+          else setStudentUser(cachedUser);
+        }
+      }
+    } catch {}
 
     const loadActivePortalUser = async () => {
       try {
         const endpoint = isTeacherRoute ? "/api/teacher/profile" : "/api/student/profile";
-        const res = await fetch(`${endpoint}?t=${Date.now()}`, {
-          cache: "no-store",
-          headers: { "x-portal-role": isTeacherRoute ? "FACULTY" : "STUDENT" },
+        const res = await fetch(endpoint, {
+          headers: { "x-portal-role": roleKey },
         });
         if (res.ok) {
           const data = await res.json();
@@ -263,9 +214,12 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
               id: u.id,
               name: u.name,
               email: u.email || "",
-              role: isTeacherRoute ? "FACULTY" : "STUDENT",
+              role: roleKey,
               avatarUrl: u.avatarUrl || null,
             };
+            try {
+              localStorage.setItem(storageKey, JSON.stringify(summary));
+            } catch {}
             if (isTeacherRoute) setFacultyUser(summary);
             else setStudentUser(summary);
           }
@@ -277,7 +231,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     return () => {
       cancelled = true;
     };
-  }, [showAppChrome, isTeacherRoute, isStudentRoute, pathname]);
+  }, [showAppChrome, isTeacherRoute, isStudentRoute]);
 
   useEffect(() => {
     if (!isMobileView) return;
@@ -293,6 +247,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   useEffect(() => {
     setProfileMenuOpen(false);
     setDrawerOpen(false);
+    setPendingTab(null);
   }, [pathname]);
 
   useEffect(() => {
@@ -386,6 +341,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     setDrawerOpen(false);
     try {
       sessionStorage.clear();
+      clearSwrCache(true);
       setStudentUser(null);
       setFacultyUser(null);
       await fetch("/api/auth/logout", { method: "POST" });
@@ -672,6 +628,17 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         <div className="gc-back-toast">
           <img src="/gurucool-logo.svg" alt="GuruCool" className="w-4 h-4 rounded-full" />
           <span>{backToast}</span>
+        </div>
+      )}
+
+      {showAppChrome && pendingTab && (
+        <div className="fixed top-0 left-0 right-0 z-[9900] h-[3px] overflow-hidden bg-indigo-500/20 pointer-events-none">
+          <motion.div
+            initial={{ x: "-100%" }}
+            animate={{ x: "100%" }}
+            transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+            className="h-full w-1/2 bg-gradient-to-r from-indigo-500 via-sky-400 to-violet-500"
+          />
         </div>
       )}
 
@@ -1173,19 +1140,17 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
           }`}
         >
           {activeTabs.map((tab) => {
-            const active = isTabActive(tab);
+            const active = pendingTab ? pendingTab === tab.href : isTabActive(tab);
             return (
               <button
                 key={tab.href}
                 type="button"
-                onPointerDown={() => {
-                  if (!active) {
+                onClick={() => {
+                  if (!isTabActive(tab)) {
                     triggerHaptic("LIGHT");
+                    setPendingTab(tab.href);
                     router.push(tab.href);
                   }
-                }}
-                onClick={() => {
-                  if (!active) router.push(tab.href);
                 }}
                 className={`gc-ios-tab-item ${active ? "active" : ""}`}
               >
