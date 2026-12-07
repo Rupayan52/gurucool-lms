@@ -1,9 +1,13 @@
+import { requireAuth } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
+    const session = await requireAuth(["TEACHER", "ADMIN"]);
+    if (!session) return NextResponse.json({ error: "Faculty authorization required" }, { status: 403 });
+
     const url = new URL(req.url);
     const lessonId = url.searchParams.get("room") || `room-${Date.now()}`;
     const roomName = `lms-${lessonId.replace(/[^a-zA-Z0-9-]/g, '').toLowerCase()}`; // Sanitize for Daily

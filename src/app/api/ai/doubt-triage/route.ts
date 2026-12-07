@@ -1,3 +1,4 @@
+import { requireAuth } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
@@ -341,29 +342,12 @@ export async function POST(req: Request) {
       stream?: boolean;
     };
 
-    const cookieStore = await cookies();
-    const studentToken = cookieStore.get("token_student")?.value;
-    const teacherToken = cookieStore.get("token_teacher")?.value;
-    const legacyToken =
-      cookieStore.get("auth_token")?.value ||
-      cookieStore.get("token")?.value ||
-      cookieStore.get("student_token")?.value;
-
     const preferredRole: "STUDENT" | "TEACHER" =
       portalRole === "TEACHER" ? "TEACHER" : "STUDENT";
 
-    const token =
-      preferredRole === "TEACHER"
-        ? teacherToken || legacyToken || studentToken
-        : studentToken || legacyToken || teacherToken;
-
-    if (!token) {
-      return NextResponse.json({ error: "Please sign in to chat with GuruAI." }, { status: 401 });
-    }
-
-    const session = verifySessionToken(token);
+    const session = await requireAuth(undefined, preferredRole);
     if (!session) {
-      return NextResponse.json({ error: "Session expired. Please sign in again." }, { status: 401 });
+      return NextResponse.json({ error: "Please sign in to chat with GuruAI." }, { status: 401 });
     }
 
     const userId = session.userId;

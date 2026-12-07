@@ -1,29 +1,12 @@
+import { requireAuth, validateUpload } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 
 async function getAuth(preferredRole?: "STUDENT" | "TEACHER") {
-  const cookieStore = await cookies();
-  const studentToken = cookieStore.get("token_student")?.value;
-  const teacherToken = cookieStore.get("token_teacher")?.value;
-  const legacyToken = cookieStore.get("auth_token")?.value;
-
-  let token = legacyToken;
-  if (preferredRole === "TEACHER") {
-    token = teacherToken || legacyToken;
-  } else if (preferredRole === "STUDENT") {
-    token = studentToken || legacyToken;
-  } else {
-    token = teacherToken || studentToken || legacyToken;
-  }
-
-  if (!token) return null;
-  try {
-    return jwt.verify(token, process.env.JWT_SECRET!) as { userId: string; role: string };
-  } catch {
-    return null;
-  }
+  const allowed = preferredRole === "TEACHER" ? (["TEACHER", "ADMIN"] as const) : undefined;
+  return requireAuth(allowed ? [...allowed] : undefined, preferredRole);
 }
 
 export async function GET(req: Request) {
@@ -152,6 +135,9 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Please select a course and fill in the doubt summary and description." }, { status: 400 });
       }
 
+      const uploadCheck = validateUpload(studentFileUrl, studentFileType);
+      if (!uploadCheck.ok) return NextResponse.json({ error: uploadCheck.error }, { status: 400 });
+
       const doubt = await prisma.academicDoubt.create({
         data: {
           studentId: auth.userId,
@@ -181,6 +167,9 @@ export async function POST(req: Request) {
       const meetingLink = includeMeetLink
         ? `https://meet.ffmuc.net/GuruCool_Doubt_${doubtId}#config.prejoinPageEnabled=false&config.startWithAudioMuted=true&config.startWithVideoMuted=true`
         : null;
+
+      const teacherUploadCheck = validateUpload(teacherFileUrl, teacherFileType);
+      if (!teacherUploadCheck.ok) return NextResponse.json({ error: teacherUploadCheck.error }, { status: 400 });
 
       const updated = await prisma.academicDoubt.update({
         where: { id: doubtId },

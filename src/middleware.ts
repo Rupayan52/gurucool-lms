@@ -80,6 +80,7 @@ export function middleware(req: NextRequest) {
   // 4. Edge-level auth gate for /api/admin/* (except /api/admin/auth)
   if (pathname.startsWith("/api/admin") && !pathname.startsWith("/api/admin/auth")) {
     const hasAdminCookie =
+      req.cookies.get("admin_session")?.value ||
       req.cookies.get("admin_token")?.value ||
       req.cookies.get("token_admin")?.value ||
       req.cookies.get("auth_token")?.value ||

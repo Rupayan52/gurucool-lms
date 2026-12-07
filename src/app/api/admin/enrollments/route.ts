@@ -1,8 +1,12 @@
+import { requireAdmin } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyServerAuth } from "@/lib/auth";
 
 export async function GET() {
+  const __admin = await requireAdmin();
+  if (!__admin) return NextResponse.json({ error: "Admin authorization required" }, { status: 403 });
+
   const session = await verifyServerAuth();
   if (!session || session.role !== "ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -18,6 +22,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const __admin = await requireAdmin();
+  if (!__admin) return NextResponse.json({ error: "Admin authorization required" }, { status: 403 });
+
   const session = await verifyServerAuth();
   if (!session || session.role !== "ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
