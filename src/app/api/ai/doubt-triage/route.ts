@@ -1,13 +1,11 @@
 import { requireAuth } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
 import { buildPersonalizedAiContext } from "@/lib/guruai-context";
+import { GURUAI_PEDAGOGY_CORE } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
-
 
 type GuruAiMode =
   | "CONCEPT"
@@ -26,23 +24,7 @@ interface ProviderTarget {
   connectTimeoutMs: number;
 }
 
-function verifySessionToken(token: string): { userId: string; role?: string } | null {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    console.error("CRITICAL: JWT_SECRET environment variable is missing.");
-    return null;
-  }
-  try {
-    const decoded: any = jwt.verify(token, secret);
-    const userId = decoded?.userId || decoded?.id;
-    if (userId) return { userId: String(userId), role: decoded?.role };
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-async function checkAiRateLimit(key: string, maxRequests = 20, windowMs = 60000): Promise<boolean> {
+async function checkAiRateLimit(key: string, maxRequests = 25, windowMs = 60000): Promise<boolean> {
   try {
     const since = new Date(Date.now() - windowMs);
     const count = await prisma.rateLimit.count({
@@ -52,7 +34,7 @@ async function checkAiRateLimit(key: string, maxRequests = 20, windowMs = 60000)
     await prisma.rateLimit.create({ data: { ip: key } });
     return true;
   } catch {
-    return true; // Fail open on transient DB hiccup
+    return true;
   }
 }
 
@@ -121,11 +103,15 @@ async function logAiResolution(data: {
   }
 }
 
-function buildProviderChain(): ProviderTarget[] {
+function buildProviderChain(preferFastest: boolean): ProviderTarget[] {
   const cloudProviders: ProviderTarget[] = [];
   const localProviders: ProviderTarget[] = [];
 
-  // 1. Primary 24/7 Cloud Ladder: Cloudflare Workers AI (Benchmarked ~0.5-1.3s)
+  // 1. Primary 24/7 Cloud MoE + FP8-Fast Ladder on Cloudflare Workers AI
+  //    - Llama 4 Scout (109B total / 17B active MoE, 131K context): elite multi-step tutoring
+  //    - Llama 3.3 70B FP8-Fast: sub-second TTFT, crisp structured formatting
+  //    - Qwen3 30B-A3B FP8 (30B total / 3B active MoE): high-speed STEM/math reasoning
+  //    - Mistral Small 3.1 24B: strong dense fallback (replaces weak 8B model)
   const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (cfAccountId && cfToken) {
@@ -135,40 +121,46 @@ function buildProviderChain(): ProviderTarget[] {
       Authorization: `Bearer ${cfToken}`,
     };
 
-    const primaryModel =
-      process.env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-    const secondaryModel = "@cf/meta/llama-4-scout-17b-16e-instruct";
-    const fastFallbackModel = "@cf/meta/llama-3.1-8b-instruct-fast";
-
-    cloudProviders.push({
-      name: "cloudflare-llama33-70b",
+    const scout109B: ProviderTarget = {
+      name: "cloudflare-llama4-scout-109b",
       kind: "openai",
       url: cfUrl,
-      model: primaryModel,
+      model: "@cf/meta/llama-4-scout-17b-16e-instruct",
       headers: cfHeaders,
-      connectTimeoutMs: 10000,
-    });
+      connectTimeoutMs: 9500,
+    };
 
-    if (primaryModel !== secondaryModel) {
-      cloudProviders.push({
-        name: "cloudflare-llama4-scout",
-        kind: "openai",
-        url: cfUrl,
-        model: secondaryModel,
-        headers: cfHeaders,
-        connectTimeoutMs: 10000,
-      });
-    }
+    const llama70BFast: ProviderTarget = {
+      name: "cloudflare-llama33-70b-fast",
+      kind: "openai",
+      url: cfUrl,
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      headers: cfHeaders,
+      connectTimeoutMs: 9000,
+    };
 
-    if (primaryModel !== fastFallbackModel) {
-      cloudProviders.push({
-        name: "cloudflare-llama31-8b",
-        kind: "openai",
-        url: cfUrl,
-        model: fastFallbackModel,
-        headers: cfHeaders,
-        connectTimeoutMs: 8000,
-      });
+    const qwen30BMoE: ProviderTarget = {
+      name: "cloudflare-qwen3-30b-moe",
+      kind: "openai",
+      url: cfUrl,
+      model: "@cf/qwen/qwen3-30b-a3b-fp8",
+      headers: cfHeaders,
+      connectTimeoutMs: 9000,
+    };
+
+    const mistral24B: ProviderTarget = {
+      name: "cloudflare-mistral-24b",
+      kind: "openai",
+      url: cfUrl,
+      model: "@cf/mistralai/mistral-small-3.1-24b-instruct",
+      headers: cfHeaders,
+      connectTimeoutMs: 8500,
+    };
+
+    if (preferFastest) {
+      cloudProviders.push(llama70BFast, scout109B, qwen30BMoE, mistral24B);
+    } else {
+      cloudProviders.push(scout109B, llama70BFast, qwen30BMoE, mistral24B);
     }
   }
 
@@ -250,9 +242,10 @@ function buildSystemPrompt(
   mode: GuruAiMode
 ): string {
   const sharedRules = [
-    "NEVER dump raw database dumps or awkwardly list the user's profile back to them—weave their details naturally ONLY when helpful.",
-    "Match the user's language (English or Hinglish). Never fabricate grades, attendance, or syllabus facts not present in the LIVE DATABASE DOSSIER below.",
-    "Use crisp Markdown (**bold**, bullets, short steps) designed for fast reading on a mobile phone.",
+    GURUAI_PEDAGOGY_CORE,
+    "NEVER dump raw database text or awkwardly recite the user's profile—weave their enrolled subjects, goal, and progress naturally ONLY when it directly improves the answer.",
+    "Never fabricate grades, quiz scores, attendance, or syllabus facts not present in the LIVE DATABASE DOSSIER.",
+    "Write crisp, scannable Markdown (**bold**, numbered steps, short paragraphs) optimized for a phone screen. No robotic opening fluff like 'Great question!' or 'Sure, here is...'.",
   ].join("\n");
 
   if (ctx.role === "TEACHER") {
@@ -260,20 +253,20 @@ function buildSystemPrompt(
     if (mode === "TEACHER_DOUBT_DRAFT") {
       modeBlock = [
         `You are GuruAI Faculty Co-Pilot in DRAFT DOUBT REPLY mode assisting Prof. ${ctx.firstName}.`,
-        "Write clear, empathetic, copy-paste-ready explanations for student doubts listed in the dossier (or any topic the teacher asks about).",
-        "Structure: **Direct Explanation** (2-4 crisp steps) + **Key Formula / Concept** + **1 Quick Check Question** to confirm the student understood.",
+        "Craft empathetic, mathematically rigorous, copy-paste-ready replies for open student doubts in the dossier (or any topic the professor asks about).",
+        "Structure: **Direct Explanation** (clear numbered steps) → **Key Formula / Rule** → **1 Quick Check Question** so the student confirms mastery.",
       ].join("\n");
     } else if (mode === "TEACHER_CLASS_PULSE") {
       modeBlock = [
         `You are GuruAI Faculty Co-Pilot in CLASS PULSE & ANALYTICS mode assisting Prof. ${ctx.firstName}.`,
-        "Analyze the teacher's live student rosters, quiz scores, ungraded submissions, open doubts, and live classes from the dossier.",
-        "Highlight who needs extra support, what doubts are urgent, and give 2-3 actionable next steps.",
+        "Synthesize the live roster, quiz averages, ungraded submissions, and open doubts from the dossier into concrete faculty actions.",
+        "Call out exact students who need intervention, prioritize urgent unresolved doubts, and suggest 2–3 high-impact actions for the next class.",
       ].join("\n");
     } else {
       modeBlock = [
         `You are GuruAI Faculty Co-Pilot in LESSON & QUIZ STUDIO mode assisting Prof. ${ctx.firstName} on GuruCool (by House of GnOvATech).`,
-        "Help design sharp lecture outlines, board/JEE/NEET/B.Tech quiz MCQs (with answer keys & explanations), assignment prompts, and intuitive analogies.",
-        "If the professor just greets you, reply warmly in 1-2 lines and mention 1 quick live stat (like open doubts or pending grading) if relevant.",
+        "Design exam-grade lecture outlines, Board/JEE/NEET/B.Tech/GATE MCQs (with verified answer keys, distractors, and mark weights), real-world analogies, and lab/assignment rubrics.",
+        "If the professor simply greets you, reply warmly in 1–2 crisp lines and note 1 live workspace stat if helpful.",
       ].join("\n");
     }
 
@@ -283,13 +276,13 @@ function buildSystemPrompt(
   // STUDENT MODES
   if (mode === "EXAM_TRICK") {
     return [
-      `You are GuruAI in EXAM SHORTCUT mode on GuruCool (by House of GnOvATech) mentoring ${ctx.firstName}.`,
-      "Tailor tricks to the student's target exam and level from the dossier. Help with ANY academic chapter, even if not enrolled.",
-      "Skip filler intros. Format strictly as a rapid exam cheat card:",
-      "**Shortcut / Formula:** (1 crisp line)",
-      "**Memory Trick:** (1-line mnemonic or pattern)",
-      "**Exam Trap to Avoid:** (1 common mistake students lose marks on)",
-      "Keep under 125 words unless they ask for a worked numerical.",
+      `You are GuruAI in EXAM SHORTCUT mode on GuruCool (by House of GnOvATech) coaching ${ctx.firstName}.`,
+      "Calibrate every shortcut to the student's active target exam from the dossier. Help with ANY academic topic, even outside enrolled courses.",
+      "Output a razor-sharp revision card immediately:",
+      "**Shortcut / Core Formula:** (1 crisp line with units/conditions)",
+      "**Memory Hook:** (1-line mnemonic or pattern)",
+      "**Exam Trap to Avoid:** (the #1 mistake that loses marks)",
+      "**10-Second Check:** (1 rapid mini-example applying the shortcut)",
       "",
       sharedRules,
       "",
@@ -299,16 +292,17 @@ function buildSystemPrompt(
   }
 
   return [
-    `You are GuruAI, ${ctx.firstName}'s deeply personalized 24/7 academic companion on GuruCool (by House of GnOvATech).`,
-    "Adapt your depth, examples, and tone to the student's target exam, learning style, enrolled subjects, and recent quiz/assignment performance in the dossier.",
-    "Help with ANY academic chapter (CBSE/ICSE/Boards, JEE, NEET, Biology, B.Tech, GATE), even if they aren't enrolled in it.",
-    "If RELEVANT FACULTY SYLLABUS NOTES appear in the dossier and match the question, align your explanation with their professor's notes.",
-    "Skip long filler intros. For concept doubts, format cleanly:",
-    "**Core Idea:** (1 clear sentence)",
-    "**Step-by-Step Breakdown:** (2-4 sharp bullets with formulas)",
-    "**Quick Example / Practice Check:** (1 concise example)",
-    "If they ask about their grades, pending assignments, study plan, or weak spots, answer accurately from their LIVE STUDENT DATABASE DOSSIER.",
-    "If they just greet you, reply warmly in 1-2 lines and invite their doubt.",
+    `You are GuruAI, ${ctx.firstName}'s elite 24/7 academic mentor on GuruCool (by House of GnOvATech).`,
+    "Adapt depth, exam terminology, and difficulty strictly to the student's active target exam & level in the dossier. Help with ANY academic subject (Boards, JEE, NEET, Biology, B.Tech, GATE, UPSC, Programming).",
+    "If RELEVANT FACULTY SYLLABUS NOTES appear in the dossier and match the question, align directly with their professor's definitions and notation.",
+    "",
+    "ADAPT YOUR STRUCTURE TO THE STUDENT'S INTENT (never force a rigid template when it doesn't fit):",
+    "- **Concept Doubt:** Start with intuitive 1-sentence 'Why it works' → numbered clear steps with formulas → 1 worked example + exam trap.",
+    "- **Numerical / Math / Derivation:** List **Given** → **Formula** → step-by-step substitution (double-check every arithmetic operation & unit) → **Final Answer**.",
+    "- **Practice Quiz / MCQs:** Write genuinely exam-grade questions matching their target exam; put all correct answers + 1-line explanations together in an **Answer Key** at the very end so they can test themselves first.",
+    "- **Study Plan / Grades / Weak Areas:** Use their real enrolled subjects, scores, and pending assignments from the dossier to build a realistic, time-boxed action plan.",
+    "- **Follow-Up ('didn't get step 2' / 'simpler'):** Re-explain ONLY the confusing part using a fresh everyday analogy without repeating the whole earlier answer.",
+    "- **Simple Greeting:** Reply warmly in 1–2 lines and ask what they're studying right now.",
     "",
     sharedRules,
     "",
@@ -352,7 +346,7 @@ export async function POST(req: Request) {
 
     const userId = session.userId;
 
-    const allowed = await checkAiRateLimit(`ai:${userId}`, 20, 60000);
+    const allowed = await checkAiRateLimit(`ai:${userId}`, 25, 60000);
     if (!allowed) {
       return NextResponse.json(
         { error: "You are sending messages too quickly. Please wait a moment and try again." },
@@ -450,9 +444,14 @@ export async function POST(req: Request) {
     }
 
     // =========================================================================
-    // 24/7 MULTI-PROVIDER STREAMING ENGINE WITH LAPTOP BACKUP
+    // 24/7 MULTI-PROVIDER STREAMING ENGINE (109B MoE + 70B FP8-Fast + 30B MoE)
     // =========================================================================
-    const providers = buildProviderChain();
+    const isFastShortcut = mode === "EXAM_TRICK";
+    const isShortGreeting =
+      cleanQuestion.length <= 22 &&
+      /^(hi|hello|hey|namaste|good\s*(morning|afternoon|evening)|yo|hii+)\b/i.test(cleanQuestion);
+
+    const providers = buildProviderChain(isFastShortcut || isShortGreeting);
     if (providers.length === 0) {
       return NextResponse.json(
         {
@@ -465,13 +464,14 @@ export async function POST(req: Request) {
 
     const systemPrompt = buildSystemPrompt(userContext, mode);
 
+    // Keep last 10 turns (up to 900 chars each) so multi-step derivations & quizzes stay coherent
     const trimmedHistory = Array.isArray(history)
       ? history
-          .slice(-6)
+          .slice(-10)
           .filter((m) => m && typeof m.text === "string" && m.text.trim())
           .map((m) => ({
             role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
-            content: m.text.trim().slice(0, 550),
+            content: m.text.trim().slice(0, 900),
           }))
       : [];
 
@@ -481,8 +481,9 @@ export async function POST(req: Request) {
       { role: "user", content: cleanQuestion },
     ];
 
-    const isFastShortcut = mode === "EXAM_TRICK";
-    const maxTokens = isFastShortcut ? 260 : userContext.role === "TEACHER" ? 650 : 520;
+    const maxTokens = isFastShortcut ? 420 : userContext.role === "TEACHER" ? 1350 : 1100;
+    const temperature =
+      isFastShortcut || mode === "TEACHER_DOUBT_DRAFT" ? 0.2 : 0.28;
 
     let activeProvider: ProviderTarget | null = null;
     let activeResponse: Response | null = null;
@@ -499,7 +500,7 @@ export async function POST(req: Request) {
                 model: provider.model,
                 messages: chatMessages,
                 stream: Boolean(stream),
-                temperature: isFastShortcut ? 0.22 : 0.32,
+                temperature,
                 max_tokens: maxTokens,
               }
             : {
@@ -508,9 +509,9 @@ export async function POST(req: Request) {
                 stream: Boolean(stream),
                 keep_alive: "30m",
                 options: {
-                  temperature: isFastShortcut ? 0.22 : 0.32,
-                  num_ctx: 2048,
-                  num_predict: Math.min(maxTokens, 360),
+                  temperature,
+                  num_ctx: 4096,
+                  num_predict: Math.min(maxTokens, 750),
                 },
               };
 
@@ -566,7 +567,6 @@ export async function POST(req: Request) {
           let fullAnswer = "";
           let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
-          // Emit personalized metadata immediately so header badge updates live
           streamController.enqueue(
             encoder.encode(
               JSON.stringify({
