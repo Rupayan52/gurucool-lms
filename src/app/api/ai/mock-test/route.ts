@@ -118,7 +118,7 @@ export async function POST(req: Request) {
 
     const systemPrompt = [
       "You are an expert Indian exam paper setter creating high-precision multiple-choice questions for GuruCool.",
-      "Every question MUST have exactly 4 distinct options, exactly 1 unambiguous correct answer, a concise explanation, and a 1-line exam shortcut.",
+      "Every question MUST have exactly 4 distinct options, 1 unambiguous correctIndex (0-3), a crisp 1-sentence explanation, and a short 1-line exam shortcut. Use plain Unicode math symbols (Δ, θ, √, ², →) instead of LaTeX backslashes.",
       "Return ONLY a valid JSON object matching this exact schema (no markdown fences, no intro):",
       "{",
       '  "title": "Short crisp test title",',
@@ -140,7 +140,7 @@ export async function POST(req: Request) {
     const { content } = await callCloudAiText({
       system: systemPrompt,
       user: userPrompt,
-      maxTokens: safeCount > 7 ? 2400 : 1600,
+      maxTokens: Math.min(2000, safeCount * 190 + 220),
       temperature: 0.3,
     });
 

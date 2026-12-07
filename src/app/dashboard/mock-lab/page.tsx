@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   addMistakeItems,
@@ -37,6 +37,8 @@ export default function MockTestLabPage() {
 
   // Active exam state
   const [generating, setGenerating] = useState(false);
+  const [genSeconds, setGenSeconds] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testTitle, setTestTitle] = useState("");
   const [questions, setQuestions] = useState<McqQuestion[]>([]);
@@ -92,13 +94,31 @@ export default function MockTestLabPage() {
     setPhase("ACTIVE");
   };
 
+  const cancelGeneration = () => {
+    try {
+      abortRef.current?.abort();
+    } catch {}
+    abortRef.current = null;
+    setGenerating(false);
+    setGenSeconds(0);
+  };
+
   const handleGenerate = async () => {
+    if (generating) return;
     setGenerating(true);
+    setGenSeconds(0);
     setError(null);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const hardTimeout = setTimeout(() => controller.abort(), 25000);
+    const ticker = setInterval(() => setGenSeconds((s) => s + 1), 1000);
+
     try {
       const res = await fetch("/api/ai/mock-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           subject: subject.trim() || "Science",
           topic: topic.trim() || "High-Yield Exam Concepts",
@@ -107,16 +127,36 @@ export default function MockTestLabPage() {
           count,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
       if (!res.ok) {
-        setError(data.error || "Could not generate mock test.");
+        setError(
+          data?.error ||
+            `Server returned HTTP ${res.status}. Please tap Launch again.`
+        );
+      } else if (!data?.questions?.length) {
+        setError("No questions were returned. Please tap Launch again.");
       } else {
         startTestSession(data.title, data.questions, data.subject);
       }
-    } catch {
-      setError("Network error while generating test. Please retry.");
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        setError("Exam generation timed out after 25s. Please tap Launch again (or try 5 Qs).");
+      } else {
+        setError("Network error while generating test. Please check connection and retry.");
+      }
     } finally {
+      clearTimeout(hardTimeout);
+      clearInterval(ticker);
+      abortRef.current = null;
       setGenerating(false);
+      setGenSeconds(0);
     }
   };
 
@@ -362,8 +402,17 @@ export default function MockTestLabPage() {
             onClick={handleGenerate}
             className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-600 text-white text-sm font-extrabold shadow-lg disabled:opacity-55"
           >
-            {generating ? "Building Your Timed Exam..." : `✦ Launch ${count}-Question Mock Test →`}
+            {generating ? `Building Your Timed Exam... (${genSeconds}s)` : `✦ Launch ${count}-Question Mock Test →`}
           </motion.button>
+          {generating && (
+            <button
+              type="button"
+              onClick={cancelGeneration}
+              className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold"
+            >
+              Cancel
+            </button>
+          )}
         </section>
       )}
 
