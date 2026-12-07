@@ -1,3 +1,4 @@
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
@@ -80,7 +81,10 @@ export async function POST(req: Request) {
       notesContext?: string;
     };
 
+    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const goalCfg = getStudyGoalConfig(stuProf?.targetExam);
     const systemPrompt = [
+      goalCfg.aiDirective,
       "You are GuruCool's Formula Vault & Flashcard Architect.",
       "Generate a crisp Formula Cheat Sheet (4-6 key formulas/laws) AND 6 high-yield active-recall flashcards for the requested chapter.",
       "Return ONLY valid JSON (no markdown fences):",

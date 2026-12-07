@@ -145,12 +145,13 @@ export default function Register() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, role }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, role, targetExam: role === "STUDENT" ? selectedGoal : undefined }),
       });
       const data = await res.json();
       if (res.ok) {
         if (typeof window !== "undefined") {
           localStorage.setItem("gc_user_goal", role === "TEACHER" ? "Faculty Studio" : selectedGoal);
+          localStorage.setItem("gc_goal_onboarded_v1", "1");
         }
         router.push(data.role === "TEACHER" ? "/teacher/resolution-center" : "/dashboard");
         router.refresh();
@@ -320,7 +321,7 @@ export default function Register() {
                     Select Your Goal
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Hi {name.split(" ")[0]}, what are you preparing for? You can change this anytime.
+                    Hi {name.split(" ")[0]}, your choice personalizes GuruAI, mock exams & your study plan. You can switch anytime.
                   </p>
                 </div>
 

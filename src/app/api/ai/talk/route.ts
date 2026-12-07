@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/prisma";
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-guard";
 import {
@@ -45,6 +47,8 @@ export async function POST(req: Request) {
       questionNumber?: number;
     };
 
+    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const goalCfg = getStudyGoalConfig(stuProf?.targetExam);
     const convoContext = history
       .slice(-6)
       .map((h) => `${h.role === "user" ? "Student" : "GuruAI"}: ${h.text}`)
@@ -55,6 +59,7 @@ export async function POST(req: Request) {
       const isFinal = questionNumber >= 4 && !isStart;
 
       const systemPrompt = [
+      goalCfg.aiDirective,
         "You are GuruTalk Viva Examiner, a warm yet rigorous Indian oral-exam professor.",
         `Conduct a 4-question oral viva on Subject: "${subject}", Topic: "${topic}".`,
         "Keep spoken text natural, encouraging, and concise (under 75 words total so text-to-speech sounds crisp).",
@@ -107,6 +112,7 @@ export async function POST(req: Request) {
     }
 
     const systemPrompt = [
+      goalCfg.aiDirective,
       `You are GuruTalk, ${session.name}'s personal voice mentor on GuruCool.`,
       "Respond in clear, conversational spoken language (plain sentences, NO markdown symbols like **, ##, or code blocks because your response will be read aloud by speech synthesis).",
       "Keep answers structured, warm, and under 95 words unless a step-by-step derivation is requested. Support English and Hinglish naturally.",

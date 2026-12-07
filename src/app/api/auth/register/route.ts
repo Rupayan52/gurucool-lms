@@ -1,3 +1,4 @@
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
@@ -10,7 +11,7 @@ export async function POST(req: Request) {
     const ip = req.headers.get("x-forwarded-for") ?? "127.0.0.1";
     if (!(await rateLimit(ip, 5, 60000))) return NextResponse.json({ error: "Too many registrations." }, { status: 429 });
 
-    const { name, email, password, role } = await req.json();
+    const { name, email, password, role, targetExam } = await req.json();
     if (!name || !email || !password) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
 
     const assignedRole = role === "TEACHER" ? "TEACHER" : "STUDENT";

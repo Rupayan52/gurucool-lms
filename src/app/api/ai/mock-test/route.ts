@@ -1,3 +1,4 @@
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
@@ -116,7 +117,10 @@ export async function POST(req: Request) {
 
     const safeCount = Math.min(12, Math.max(3, Number(count) || 5));
 
+    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const goalCfg = getStudyGoalConfig(stuProf?.targetExam || examLevel);
     const systemPrompt = [
+      goalCfg.aiDirective,
       "You are an expert Indian exam paper setter creating high-precision multiple-choice questions for GuruCool.",
       "Every question MUST have exactly 4 distinct options, 1 unambiguous correctIndex (0-3), a crisp 1-sentence explanation, and a short 1-line exam shortcut. Use plain Unicode math symbols (Δ, θ, √, ², →) instead of LaTeX backslashes.",
       "Return ONLY a valid JSON object matching this exact schema (no markdown fences, no intro):",

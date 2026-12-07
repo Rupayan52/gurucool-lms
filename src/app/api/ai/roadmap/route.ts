@@ -1,3 +1,4 @@
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
@@ -95,7 +96,10 @@ export async function POST(req: Request) {
 
     const subjectList = subjects.length ? subjects.join(", ") : "Core Subjects";
 
+    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const goalCfg = getStudyGoalConfig(stuProf?.targetExam || targetExam);
     const systemPrompt = [
+      goalCfg.aiDirective,
       "You are Disha, GuruCool's strategic academic planner for Indian students.",
       "Build a concrete, realistic 7-day actionable study sprint tailored to the student's exam countdown, daily hours, and subjects.",
       "Return ONLY valid JSON (no markdown fences):",

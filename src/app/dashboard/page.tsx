@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { GoalStreakStrip } from "@/components/GoalStreakStrip";
+import { getStudyGoalConfig } from "@/lib/study-goals";
 
 type InsightTab = "OVERVIEW" | "FACULTY" | "BATCH" | "PLAN";
 
@@ -22,6 +23,19 @@ export default function StudentStudyHomePage() {
   const [activeTab, setActiveTab] = useState<InsightTab>("OVERVIEW");
   const [quickPrompt, setQuickPrompt] = useState("");
   const [showMoreTools, setShowMoreTools] = useState(false);
+  const [activeGoal, setActiveGoal] = useState("Class 9-12 Boards");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = localStorage.getItem("gc_user_goal");
+    if (saved) setActiveGoal(getStudyGoalConfig(saved).id);
+    const onGoal = (e: Event) => {
+      const g = (e as CustomEvent)?.detail?.goal;
+      if (g) setActiveGoal(getStudyGoalConfig(g).id);
+    };
+    window.addEventListener("gc-goal-changed", onGoal);
+    return () => window.removeEventListener("gc-goal-changed", onGoal);
+  }, []);
 
   useEffect(() => {
     fetchMLInsights();
@@ -79,31 +93,18 @@ export default function StudentStudyHomePage() {
   const topPct = Math.max(1, 100 - (ml?.percentile || 100) + 1);
   const focusSubjectName = primaryFocus?.subjectName || subjects[0]?.subjectName || "my subjects";
 
-  const aiQuickActions = [
-    {
-      label: "Build Today's Plan",
-      prompt: "Look at my enrolled subjects, scores, and pending work, and give me a simple step-by-step study plan for today.",
-    },
-    {
-      label: `5-MCQ Quiz (${focusSubjectName})`,
-      prompt: `Give me a quick 5-question practice quiz on ${focusSubjectName} with answers at the end.`,
-    },
-    {
-      label: "Revise Weak Spots",
-      prompt: "Based on my recent progress, tell me which topic I should revise first today and explain it simply.",
-    },
-    {
-      label: "Exam Cheat Card",
-      prompt: `Give me the top exam formulas and memory shortcuts for ${focusSubjectName}.`,
-    },
-  ];
+  const goalCfg = getStudyGoalConfig(activeGoal);
+  const aiQuickActions = goalCfg.quickPrompts.map((qp) => ({
+    label: qp.label,
+    prompt: qp.buildPrompt(focusSubjectName),
+  }));
 
   return (
     <div className="relative min-h-full">
       <div className="pointer-events-none absolute top-0 left-0 right-0 h-56 bg-gradient-to-b from-indigo-100/65 via-sky-50/40 to-transparent dark:from-indigo-950/40 dark:via-slate-900/20 dark:to-transparent" />
 
       <div className="relative z-10 p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto pb-28 space-y-6">
-        <GoalStreakStrip role="STUDENT" xp={computedXp} />
+        <GoalStreakStrip role="STUDENT" xp={computedXp} onGoalChange={(g) => setActiveGoal(getStudyGoalConfig(g).id)} />
 
         {/* PERSONALIZED GURU-AI STUDY COACH CARD */}
         <section className="rounded-3xl bg-slate-950 text-white p-4 sm:p-5 shadow-[0_18px_42px_rgba(15,23,42,0.22)] border border-indigo-400/20 relative overflow-hidden">
@@ -127,7 +128,7 @@ export default function StudentStudyHomePage() {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300">
-                  Knows your subjects, scores &amp; syllabus notes—ask anything in English or Hinglish
+                  {goalCfg.coachSubtitle}
                 </p>
               </div>
             </div>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import {
   addMistakeItems,
   getMistakeItems,
@@ -55,7 +56,10 @@ export default function MockTestLabPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
-        if (d.targetExam) setExamLevel(d.targetExam);
+        const localGoal = typeof window !== "undefined" ? localStorage.getItem("gc_user_goal") : null;
+        const gCfg = getStudyGoalConfig(d.targetExam || localGoal);
+        setExamLevel(gCfg.examLevel);
+        setNegativeMarking(gCfg.negativeMarking);
         if (Array.isArray(d.subjects) && d.subjects.length > 0) {
           setEnrolledSubjects(d.subjects);
           setSubject(d.subjects[0].name);

@@ -1,3 +1,4 @@
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { prisma } from "@/lib/prisma";
 
 export interface UserAiContext {
@@ -158,7 +159,7 @@ async function buildStudentContext(
     const identityParts = [
       `Name: ${fullName}`,
       profile?.academicLevel ? `Level: ${profile.academicLevel}` : null,
-      profile?.targetExam ? `Target Exam: ${profile.targetExam}` : null,
+      profile?.targetExam ? `Target Exam: ${profile.targetExam} — ${getStudyGoalConfig(profile.targetExam).aiDirective}` : null,
       profile?.institution ? `Institution: ${profile.institution}` : null,
       profile?.learningStyle ? `Preferred Learning Style: ${profile.learningStyle}` : null,
       profile?.dailyStudyGoalHrs ? `Daily Study Goal: ${profile.dailyStudyGoalHrs} hrs/day` : null,

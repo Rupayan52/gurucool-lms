@@ -1,3 +1,4 @@
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, validateUpload } from "@/lib/auth-guard";
@@ -58,7 +59,10 @@ export async function POST(req: Request) {
         ? "Explain every labeled part, mechanism, or relationship shown in this diagram or page in crystal-clear exam-ready language."
         : "Read the problem or equation in the image accurately and solve it step-by-step from start to finish.";
 
+    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const goalCfg = getStudyGoalConfig(stuProf?.targetExam);
     const systemPrompt = [
+      goalCfg.aiDirective,
       "You are GuruLens, GuruCool's elite visual academic solver for Indian Boards, JEE, NEET, Biology, B.Tech, and GATE students.",
       modeDirective,
       "Return ONLY valid JSON matching this exact shape (no markdown fences, no commentary):",
