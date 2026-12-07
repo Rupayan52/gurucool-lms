@@ -140,10 +140,10 @@ function buildProviderChain(preferFastest: boolean): ProviderTarget[] {
     };
 
     const qwen30BMoE: ProviderTarget = {
-      name: "cloudflare-qwen3-30b-moe",
+      name: "cloudflare-gemma4-26b-moe",
       kind: "openai",
       url: cfUrl,
-      model: "@cf/qwen/qwen3-30b-a3b-fp8",
+      model: "@cf/google/gemma-4-26b-a4b-it",
       headers: cfHeaders,
       connectTimeoutMs: 9000,
     };

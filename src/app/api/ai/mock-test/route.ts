@@ -1,11 +1,10 @@
-import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -53,7 +52,7 @@ export async function GET() {
       : [];
 
     return NextResponse.json({
-      targetExam: profile?.targetExam || profile?.academicLevel || "Boards / JEE / B.Tech",
+      targetExam: profile?.targetExam || profile?.academicLevel || "Class 9-12 Boards",
       subjects: regs.map((r) => ({ id: r.subjectId, name: r.subject.name })),
       facultyQuizzes: facultyQuizzes.map((q) => ({
         id: q.id,
@@ -93,7 +92,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please sign in to generate mock tests." }, { status: 401 });
     }
 
-    const allowed = await enforceAiRateLimit(`mock:${session.userId}`, 10, 60000);
+    const allowed = await enforceAiRateLimit(`mock:${session.userId}`, 12, 60000);
     if (!allowed) {
       return NextResponse.json(
         { error: "Please wait a moment before generating another test." },
@@ -104,7 +103,7 @@ export async function POST(req: Request) {
     const {
       subject = "Physics",
       topic = "Core Concepts",
-      examLevel = "JEE / Boards",
+      examLevel = "Boards / JEE / NEET",
       difficulty = "Medium",
       count = 5,
     } = (await req.json()) as {
@@ -117,39 +116,97 @@ export async function POST(req: Request) {
 
     const safeCount = Math.min(12, Math.max(3, Number(count) || 5));
 
-    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    // Pull student goal + matching faculty syllabus notes in parallel
+    const [stuProf, regs] = await Promise.all([
+      prisma.studentProfile
+        .findUnique({ where: { userId: session.userId }, select: { targetExam: true } })
+        .catch(() => null),
+      prisma.registration
+        .findMany({
+          where: { studentId: session.userId },
+          include: { subject: { select: { id: true, name: true } } },
+        })
+        .catch(() => []),
+    ]);
+
     const goalCfg = getStudyGoalConfig(stuProf?.targetExam || examLevel);
+
+    let syllabusNotesSnippet = "";
+    const matchedReg = regs.find((r) =>
+      r.subject.name.toLowerCase().includes(subject.trim().toLowerCase()) ||
+      subject.trim().toLowerCase().includes(r.subject.name.toLowerCase())
+    );
+    if (matchedReg) {
+      const mods = await prisma.curriculumModule
+        .findMany({
+          where: { subjectId: matchedReg.subjectId },
+          include: { topics: { take: 4, orderBy: { createdAt: "desc" } } },
+          take: 3,
+          orderBy: { createdAt: "desc" },
+        })
+        .catch(() => []);
+      syllabusNotesSnippet = mods
+        .flatMap((m) =>
+          m.topics
+            .filter((t) => t.bodyText?.trim())
+            .map((t) => `[${m.title} - ${t.title}]: ${t.bodyText!.slice(0, 320)}`)
+        )
+        .join("\n")
+        .slice(0, 1100);
+    }
+
     const systemPrompt = [
       goalCfg.aiDirective,
-      "You are an expert Indian exam paper setter creating high-precision multiple-choice questions for GuruCool.",
-      "Every question MUST have exactly 4 distinct options, 1 unambiguous correctIndex (0-3), a crisp 1-sentence explanation, and a short 1-line exam shortcut. Use plain Unicode math symbols (Δ, θ, √, ², →) instead of LaTeX backslashes.",
-      "Return ONLY a valid JSON object matching this exact schema (no markdown fences, no intro):",
+      "You are an elite Indian exam paper setter creating high-precision, zero-ambiguity MCQs for GuruCool.",
+      "Every question MUST have 4 distinct plausible options (no 'All of the above' laziness), 1 verified correctIndex (0-3), a crisp 1-2 sentence explanation verifying the math/concept, and a 1-line exam shortcut.",
+      "Double-check every numerical calculation and verify that options[correctIndex] matches your calculated result.",
+      "JSON schema:",
       "{",
       '  "title": "Short crisp test title",',
       '  "questions": [',
       "    {",
-      '      "question": "Clear question text",',
+      '      "question": "Clear exam-grade question",',
       '      "options": ["Option A", "Option B", "Option C", "Option D"],',
       '      "correctIndex": 0,',
-      '      "explanation": "Clear 2-line explanation of why this option is right",',
-      '      "shortcut": "1-line formula or memory trick",',
+      '      "explanation": "Concise verified explanation",',
+      '      "shortcut": "1-line formula or elimination trick",',
       '      "topicTag": "Sub-topic name"',
       "    }",
       "  ]",
       "}",
     ].join("\n");
 
-    const userPrompt = `Create ${safeCount} ${difficulty}-difficulty MCQs for Subject: "${subject}", Topic: "${topic}", Target Level: "${examLevel}". Ensure mathematical accuracy and zero duplicate options. Return strict JSON.`;
+    const userPrompt = [
+      `Create ${safeCount} ${difficulty}-difficulty MCQs for Subject: "${subject}", Topic: "${topic}", Exam Track: "${goalCfg.examLevel}".`,
+      syllabusNotesSnippet
+        ? `Align with these uploaded faculty syllabus notes where relevant:\n${syllabusNotesSnippet}`
+        : "",
+      "Return strict JSON only.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
-    const { content } = await callCloudAiText({
+    const { data: parsed, model } = await callCloudAiJson<{
+      title?: string;
+      questions?: GeneratedMcq[];
+    }>({
       system: systemPrompt,
       user: userPrompt,
-      maxTokens: Math.min(2000, safeCount * 190 + 220),
-      temperature: 0.3,
+      task: "REASONING",
+      maxTokens: Math.min(2400, safeCount * 220 + 280),
+      temperature: 0.25,
+      validate: (d) =>
+        Array.isArray(d?.questions) &&
+        d.questions.some(
+          (q) =>
+            typeof q?.question === "string" &&
+            Array.isArray(q?.options) &&
+            q.options.length === 4 &&
+            typeof q?.correctIndex === "number"
+        ),
     });
 
-    const parsed = extractJsonFromModel<{ title?: string; questions?: GeneratedMcq[] }>(content);
-    const validQuestions = (parsed?.questions || []).filter(
+    const validQuestions = (parsed.questions || []).filter(
       (q) =>
         q &&
         typeof q.question === "string" &&
@@ -160,16 +217,10 @@ export async function POST(req: Request) {
         q.correctIndex <= 3
     );
 
-    if (validQuestions.length === 0) {
-      return NextResponse.json(
-        { error: "AI returned an incomplete question set. Tap Generate again." },
-        { status: 502 }
-      );
-    }
-
     return NextResponse.json({
       success: true,
-      title: parsed?.title || `${subject}: ${topic} Sprint`,
+      model,
+      title: parsed.title || `${subject}: ${topic} Sprint`,
       subject,
       topic,
       difficulty,

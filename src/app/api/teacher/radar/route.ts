@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -202,16 +201,21 @@ export async function POST(req: Request) {
       avgQuizPct ?? "No quiz yet"
     }%. Pending Assignments: ${pendingAssignments}. Open Doubts: ${openDoubts}. Signals: ${(reasons || []).join("; ")}. Return strict JSON.`;
 
-    const { content } = await callCloudAiText({
+    const { data: parsed, model } = await callCloudAiJson<{
+      actionPlan?: string[];
+      nudgeMessage?: string;
+    }>({
       system: systemPrompt,
       user: userPrompt,
-      maxTokens: 600,
-      temperature: 0.3,
+      task: "TUTOR",
+      maxTokens: 750,
+      temperature: 0.28,
+      validate: (d) => Array.isArray(d?.actionPlan) && typeof d?.nudgeMessage === "string",
     });
 
-    const parsed = extractJsonFromModel<{ actionPlan?: string[]; nudgeMessage?: string }>(content);
     return NextResponse.json({
       success: true,
+      model,
       plan: {
         actionPlan: parsed?.actionPlan || [
           "Schedule a quick 10-minute 1-on-1 check-in in Resolution Center.",

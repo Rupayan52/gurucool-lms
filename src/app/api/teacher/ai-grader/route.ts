@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -126,60 +125,82 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, submission: updated });
     }
 
-    // Default: AI_PREGRADE
     const allowed = await enforceAiRateLimit(`teacher_grade:${session.userId}`, 20, 60000);
     if (!allowed) {
       return NextResponse.json({ error: "Rate limit hit. Wait a few seconds." }, { status: 429 });
     }
 
+    // Pull linked module lecture notes as reference rubric if available
+    let referenceNotes = "";
+    if (sub.assignment.moduleId) {
+      const topics = await prisma.topicContent
+        .findMany({ where: { moduleId: sub.assignment.moduleId }, take: 3 })
+        .catch(() => []);
+      referenceNotes = topics
+        .filter((t) => t.bodyText?.trim())
+        .map((t) => `[${t.title}]: ${t.bodyText!.slice(0, 400)}`)
+        .join("\n")
+        .slice(0, 1000);
+    }
+
     const studentWork = sub.responseText?.trim()
-      ? sub.responseText.trim().slice(0, 3000)
+      ? sub.responseText.trim().slice(0, 3500)
       : sub.fileName
       ? `[Student uploaded attachment: ${sub.fileName} without written text summary]`
       : "[Empty submission]";
 
     const systemPrompt = [
-      "You are an experienced faculty teaching assistant helping a professor pre-grade a student assignment fairly and constructively.",
+      "You are an experienced university & coaching faculty evaluator pre-grading a student assignment fairly, rigorously, and constructively.",
       `Maximum marks for this assignment: ${sub.assignment.maxMarks}.`,
-      "Return ONLY valid JSON (no markdown fences):",
+      "Check conceptual accuracy, completeness against every part of the prompt, clarity of steps/units, and avoid inflating scores for vague or off-topic text.",
+      referenceNotes ? `Professor's reference module notes:\n${referenceNotes}` : "",
+      "JSON schema:",
       "{",
       '  "suggestedMarks": 85,',
-      '  "strengths": ["1-2 concrete strengths"],',
-      '  "improvements": ["1-2 actionable areas to improve"],',
+      '  "strengths": ["1-2 concrete strengths observed in the submission"],',
+      '  "improvements": ["1-2 exact, actionable improvements"],',
       '  "feedbackDraft": "Warm, specific 3-sentence feedback written in the professor\'s voice"',
       "}",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     const userPrompt = `Assignment Title: "${sub.assignment.title}"\nInstructions: "${sub.assignment.instructions}"\nMax Marks: ${sub.assignment.maxMarks}\n\nStudent Submission:\n"""${studentWork}"""\n\nEvaluate fairly and return strict JSON.`;
 
-    const { content } = await callCloudAiText({
-      system: systemPrompt,
-      user: userPrompt,
-      maxTokens: 700,
-      temperature: 0.2,
-    });
-
-    const parsed = extractJsonFromModel<{
+    const { data: parsed, model } = await callCloudAiJson<{
       suggestedMarks?: number;
       strengths?: string[];
       improvements?: string[];
       feedbackDraft?: string;
-    }>(content);
+    }>({
+      system: systemPrompt,
+      user: userPrompt,
+      task: "REASONING",
+      maxTokens: 900,
+      temperature: 0.2,
+      validate: (d) => typeof d?.feedbackDraft === "string" && d.feedbackDraft.trim().length > 0,
+    });
 
     const suggestedMarks = Math.min(
       sub.assignment.maxMarks,
-      Math.max(0, Math.round(Number(parsed?.suggestedMarks) || Math.round(sub.assignment.maxMarks * 0.75)))
+      Math.max(
+        0,
+        Math.round(Number(parsed.suggestedMarks) || Math.round(sub.assignment.maxMarks * 0.75))
+      )
     );
 
     return NextResponse.json({
       success: true,
+      model,
       evaluation: {
         suggestedMarks,
-        strengths: parsed?.strengths || ["Completed the assignment submission on time."],
-        improvements: parsed?.improvements || ["Review step-by-step justification for full credit."],
-        feedbackDraft:
-          parsed?.feedbackDraft ||
-          "Good effort on this submission. Review the highlighted areas to sharpen conceptual depth.",
+        strengths: parsed.strengths?.length
+          ? parsed.strengths
+          : ["Completed the assignment submission."],
+        improvements: parsed.improvements?.length
+          ? parsed.improvements
+          : ["Show intermediate reasoning steps clearly for full credit."],
+        feedbackDraft: parsed.feedbackDraft || "Good effort on this submission.",
       },
     });
   } catch (err: any) {

@@ -58,6 +58,7 @@ export default function TeacherNotesStudioPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "GENERATE",
+          subjectId,
           subjectName: selectedSubjectName,
           chapterTitle,
           targetLevel,

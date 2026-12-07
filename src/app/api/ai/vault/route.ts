@@ -1,11 +1,10 @@
-import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -41,7 +40,7 @@ export async function GET() {
       : [];
 
     const syllabusTopics = modules.flatMap((m) =>
-      m.topics.map((t: any) => ({
+      m.topics.map((t) => ({
         id: t.id,
         subject: subjMap[m.subjectId] || "Subject",
         moduleTitle: m.title,
@@ -66,7 +65,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
     }
 
-    const allowed = await enforceAiRateLimit(`vault:${session.userId}`, 12, 60000);
+    const allowed = await enforceAiRateLimit(`vault:${session.userId}`, 15, 60000);
     if (!allowed) {
       return NextResponse.json({ error: "Too many requests. Please wait a few seconds." }, { status: 429 });
     }
@@ -81,42 +80,78 @@ export async function POST(req: Request) {
       notesContext?: string;
     };
 
-    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const [stuProf, regs] = await Promise.all([
+      prisma.studentProfile
+        .findUnique({ where: { userId: session.userId }, select: { targetExam: true } })
+        .catch(() => null),
+      prisma.registration
+        .findMany({
+          where: { studentId: session.userId },
+          include: { subject: { select: { id: true, name: true } } },
+        })
+        .catch(() => []),
+    ]);
+
     const goalCfg = getStudyGoalConfig(stuProf?.targetExam);
+
+    let groundedNotes = notesContext.trim();
+    if (!groundedNotes && regs.length > 0) {
+      const matched = regs.find(
+        (r) =>
+          r.subject.name.toLowerCase().includes(subject.toLowerCase()) ||
+          subject.toLowerCase().includes(r.subject.name.toLowerCase())
+      );
+      if (matched) {
+        const mods = await prisma.curriculumModule
+          .findMany({
+            where: { subjectId: matched.subjectId },
+            include: { topics: { take: 4 } },
+            take: 3,
+          })
+          .catch(() => []);
+        groundedNotes = mods
+          .flatMap((m) =>
+            m.topics
+              .filter((t) => t.bodyText?.trim())
+              .map((t) => `${t.title}: ${t.bodyText!.slice(0, 320)}`)
+          )
+          .join("\n")
+          .slice(0, 1000);
+      }
+    }
+
     const systemPrompt = [
       goalCfg.aiDirective,
-      "You are GuruCool's Formula Vault & Flashcard Architect.",
-      "Generate a crisp Formula Cheat Sheet (4-6 key formulas/laws) AND 6 high-yield active-recall flashcards for the requested chapter.",
-      "Return ONLY valid JSON (no markdown fences):",
+      "You are GuruCool's Formula Vault & Active-Recall Flashcard Architect.",
+      "Generate a crisp Formula Cheat Sheet (5-6 essential formulas/laws with exact units/conditions) AND 6 high-yield active-recall flashcards calibrated to the student's target exam.",
+      "JSON schema:",
       "{",
       '  "deckTitle": "Chapter Formula & Recall Deck",',
       '  "formulas": [',
-      '    { "name": "Formula or Law Name", "expression": "Clean equation or rule", "whenToUse": "1-line condition / units" }',
+      '    { "name": "Formula or Law Name", "expression": "Clean Unicode equation or rule", "whenToUse": "1-line condition, limits & SI units" }',
       "  ],",
       '  "flashcards": [',
-      '    { "front": "Crisp recall question", "back": "Clear direct answer", "examTip": "1-line memory hook" }',
+      '    { "front": "Sharp active-recall question", "back": "Direct verified answer", "examTip": "1-line memory hook or common trap" }',
       "  ]",
       "}",
     ].join("\n");
 
-    const userPrompt = `Subject: "${subject}". Chapter: "${chapter}". ${
-      notesContext ? `Professor's syllabus notes: "${notesContext}". ` : ""
+    const userPrompt = `Subject: "${subject}". Chapter: "${chapter}". Target Exam: "${goalCfg.examLevel}". ${
+      groundedNotes ? `Professor's syllabus notes:\n${groundedNotes}\n` : ""
     }Generate formulas and flashcards in strict JSON.`;
 
-    const { content } = await callCloudAiText({
+    const { data: parsed, model } = await callCloudAiJson<VaultDeck>({
       system: systemPrompt,
       user: userPrompt,
-      maxTokens: 1400,
-      temperature: 0.25,
+      task: "REASONING",
+      maxTokens: 1650,
+      temperature: 0.22,
+      validate: (d) => Array.isArray(d?.flashcards) && d.flashcards.length >= 3,
     });
-
-    const parsed = extractJsonFromModel<VaultDeck>(content);
-    if (!parsed?.flashcards?.length) {
-      return NextResponse.json({ error: "Could not generate deck. Please retry." }, { status: 502 });
-    }
 
     return NextResponse.json({
       success: true,
+      model,
       deck: {
         deckTitle: parsed.deckTitle || `${subject}: ${chapter}`,
         formulas: Array.isArray(parsed.formulas) ? parsed.formulas : [],

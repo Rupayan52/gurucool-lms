@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -112,58 +111,75 @@ export async function POST(req: Request) {
       });
     }
 
-    // Default: GENERATE
-    const allowed = await enforceAiRateLimit(`teacher_notes:${session.userId}`, 12, 60000);
+    const allowed = await enforceAiRateLimit(`teacher_notes:${session.userId}`, 15, 60000);
     if (!allowed) {
       return NextResponse.json({ error: "Please wait a moment before generating more notes." }, { status: 429 });
     }
 
     const {
+      subjectId,
       subjectName = "Science",
       chapterTitle = "Core Topic",
       targetLevel = "Boards / B.Tech / Competitive",
       keyPoints = "",
     } = body as {
+      subjectId?: string;
       subjectName?: string;
       chapterTitle?: string;
       targetLevel?: string;
       keyPoints?: string;
     };
 
+    const existingMods = subjectId
+      ? await prisma.curriculumModule
+          .findMany({
+            where: { subjectId, teacherId: session.userId },
+            select: { title: true },
+            take: 8,
+          })
+          .catch(() => [])
+      : [];
+
     const systemPrompt = [
-      "You are an elite Indian academic professor authoring crystal-clear, student-friendly lecture notes for GuruCool.",
-      "Produce comprehensive, well-organized study notes that students can revise from directly—including intuition, core definitions, key formulas/rules, 1 solved example, and exam takeaways.",
-      "Return ONLY valid JSON (no markdown code fences):",
+      "You are an elite Indian academic professor authoring crystal-clear, student-ready lecture notes for GuruCool.",
+      "Produce complete, deeply structured study notes students can revise directly from—including intuitive hook, core concepts, clean Unicode formulas with units, 1–2 worked numerical/conceptual examples, common exam traps, and 3 self-check review questions.",
+      existingMods.length
+        ? `Existing curriculum modules already in this course: ${existingMods.map((m) => m.title).join(", ")}. Maintain consistent academic progression.`
+        : "",
+      "JSON schema:",
       "{",
       '  "moduleTitle": "Suggested Curriculum Module Name",',
       '  "topicTitle": "Crisp Lecture Note Title",',
-      '  "bodyText": "Full cleanly structured Markdown lecture notes with headings, bullet points, formulas, solved example, and exam tips"',
+      '  "bodyText": "Complete structured Markdown lecture notes"',
       "}",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-    const userPrompt = `Write lecture notes for Subject: "${subjectName}", Topic: "${chapterTitle}", Level: "${targetLevel}". ${
+    const userPrompt = `Write comprehensive lecture notes for Subject: "${subjectName}", Topic: "${chapterTitle}", Level: "${targetLevel}". ${
       keyPoints.trim() ? `Must emphasize: ${keyPoints.trim()}.` : ""
     } Return strict JSON.`;
 
-    const { content } = await callCloudAiText({
-      system: systemPrompt,
-      user: userPrompt,
-      maxTokens: 2000,
-      temperature: 0.3,
-    });
-
-    const parsed = extractJsonFromModel<{
+    const { data: parsed, model } = await callCloudAiJson<{
       moduleTitle?: string;
       topicTitle?: string;
       bodyText?: string;
-    }>(content);
+    }>({
+      system: systemPrompt,
+      user: userPrompt,
+      task: "TUTOR",
+      maxTokens: 2400,
+      temperature: 0.28,
+      validate: (d) => typeof d?.bodyText === "string" && d.bodyText.trim().length > 40,
+    });
 
     return NextResponse.json({
       success: true,
+      model,
       draft: {
-        moduleTitle: parsed?.moduleTitle || chapterTitle,
-        topicTitle: parsed?.topicTitle || `${chapterTitle} — Lecture Notes`,
-        bodyText: parsed?.bodyText || content,
+        moduleTitle: parsed.moduleTitle || chapterTitle,
+        topicTitle: parsed.topicTitle || `${chapterTitle} — Lecture Notes`,
+        bodyText: parsed.bodyText || "",
       },
     });
   } catch (err: any) {

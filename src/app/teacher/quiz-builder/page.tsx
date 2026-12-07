@@ -65,6 +65,8 @@ export default function TeacherQuizBuilderPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "GENERATE",
+          subjectId,
+          moduleId: moduleId || undefined,
           subjectName: selectedSubjectName,
           topic: topic.trim() || "Key Chapter Concepts",
           sourceNotes,

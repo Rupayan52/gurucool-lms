@@ -7,11 +7,26 @@ export const GURUAI_PEDAGOGY_CORE = [
   "3. Support English and Hinglish naturally. Use clean Unicode math symbols (Δ, θ, √, ², ³, π, →, ≤, ≥, ≈) instead of raw LaTeX backslashes inside JSON.",
 ].join("\n");
 
+// Active Cloudflare Workers AI high-intelligence ladders (post Nov-2026 catalog refresh)
+export const CLOUD_REASONING_LADDER = [
+  "@cf/meta/llama-4-scout-17b-16e-instruct",     // 109B total / 17B active MoE (131K ctx)
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",    // 70B FP8-Fast (native JSON mode)
+  "@cf/google/gemma-4-26b-a4b-it",               // 26B total / 4B active MoE (256K ctx)
+  "@cf/mistralai/mistral-small-3.1-24b-instruct", // 24B dense fallback
+] as const;
+
+export const CLOUD_FAST_JSON_LADDER = [
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "@cf/meta/llama-4-scout-17b-16e-instruct",
+  "@cf/google/gemma-4-26b-a4b-it",
+  "@cf/mistralai/mistral-small-3.1-24b-instruct",
+] as const;
+
 let llama32LicenseAgreed = false;
 
 export async function enforceAiRateLimit(
   key: string,
-  maxRequests = 20,
+  maxRequests = 25,
   windowMs = 60000
 ): Promise<boolean> {
   try {
@@ -69,40 +84,35 @@ export function extractJsonFromModel<T>(raw: string): T | null {
   return null;
 }
 
+function getCloudflareConfig() {
+  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  if (!cfAccountId || !cfToken) {
+    throw new Error("Cloudflare Workers AI credentials are not configured in Vercel.");
+  }
+  return {
+    cfAccountId,
+    cfToken,
+    url: `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`,
+  };
+}
+
 export async function callCloudAiText(params: {
   system: string;
   user: string;
   maxTokens?: number;
   temperature?: number;
   task?: "JSON" | "TUTOR" | "REASONING";
+  jsonMode?: boolean;
   models?: string[];
 }): Promise<{ content: string; model: string }> {
-  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  if (!cfAccountId || !cfToken) {
-    throw new Error("Cloudflare Workers AI credentials are not configured in Vercel.");
-  }
+  const { cfToken, url } = getCloudflareConfig();
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`;
+  const modelLadder: readonly string[] =
+    params.models ||
+    (params.task === "JSON" ? CLOUD_FAST_JSON_LADDER : CLOUD_REASONING_LADDER);
 
-  // MoE + FP8-Fast routing: 109B Llama 4 Scout & 70B FP8-Fast give frontier accuracy at low latency
-  const defaultLadder =
-    params.task === "TUTOR" || params.task === "REASONING"
-      ? [
-          "@cf/meta/llama-4-scout-17b-16e-instruct",
-          "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-          "@cf/qwen/qwen3-30b-a3b-fp8",
-          "@cf/mistralai/mistral-small-3.1-24b-instruct",
-        ]
-      : [
-          "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-          "@cf/meta/llama-4-scout-17b-16e-instruct",
-          "@cf/qwen/qwen3-30b-a3b-fp8",
-          "@cf/mistralai/mistral-small-3.1-24b-instruct",
-        ];
-
-  const modelLadder = params.models || defaultLadder;
-  const timeouts = [11000, 10000, 9000, 8000];
+  const timeouts = [12000, 10500, 9500, 8500];
   let lastError = "AI engine unavailable";
 
   const enrichedSystem = `${GURUAI_PEDAGOGY_CORE}\n\n${params.system}`;
@@ -114,6 +124,22 @@ export async function callCloudAiText(params: {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      const payload: Record<string, any> = {
+        model,
+        messages: [
+          { role: "system", content: enrichedSystem },
+          { role: "user", content: params.user },
+        ],
+        temperature: params.temperature ?? 0.25,
+        max_tokens: params.maxTokens ?? 1400,
+        stream: false,
+      };
+
+      // Enable native Workers AI JSON mode on confirmed supported models
+      if (params.jsonMode && model.includes("llama-3.3-70b")) {
+        payload.response_format = { type: "json_object" };
+      }
+
       const res = await fetch(url, {
         method: "POST",
         headers: {
@@ -121,16 +147,7 @@ export async function callCloudAiText(params: {
           Authorization: `Bearer ${cfToken}`,
         },
         signal: controller.signal,
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: enrichedSystem },
-            { role: "user", content: params.user },
-          ],
-          temperature: params.temperature ?? 0.25,
-          max_tokens: params.maxTokens ?? 1200,
-          stream: false,
-        }),
+        body: JSON.stringify(payload),
       });
       clearTimeout(timer);
 
@@ -148,18 +165,103 @@ export async function callCloudAiText(params: {
         lastError = `empty response from ${model}`;
       } else {
         const errBody = await res.text().catch(() => "");
-        lastError = `HTTP ${res.status} (${errBody.slice(0, 90)})`;
+        lastError = `HTTP ${res.status} (${model.split("/").pop()} ${errBody.slice(0, 70)})`;
       }
     } catch (err: any) {
       clearTimeout(timer);
       lastError =
         err?.name === "AbortError"
-          ? `timeout (${timeoutMs}ms)`
+          ? `timeout (${timeoutMs}ms on ${model.split("/").pop()})`
           : err?.message || "network error";
     }
   }
 
   throw new Error(`GuruAI Cloud temporarily busy (${lastError}). Please tap retry.`);
+}
+
+/**
+ * Self-healing structured JSON helper:
+ * Tries 109B MoE -> 70B FP8-Fast (native json_object) -> 26B Gemma 4 MoE -> 24B Mistral.
+ * Automatically falls through to the next model if JSON parsing or validation fails.
+ */
+export async function callCloudAiJson<T>(params: {
+  system: string;
+  user: string;
+  maxTokens?: number;
+  temperature?: number;
+  task?: "JSON" | "TUTOR" | "REASONING";
+  validate?: (data: T) => boolean;
+}): Promise<{ data: T; model: string }> {
+  const { cfToken, url } = getCloudflareConfig();
+  const modelLadder: readonly string[] =
+    params.task === "JSON" ? CLOUD_FAST_JSON_LADDER : CLOUD_REASONING_LADDER;
+
+  const timeouts = [12500, 11000, 9500, 9000];
+  let lastError = "Could not parse structured AI output";
+  const enrichedSystem = `${GURUAI_PEDAGOGY_CORE}\n\n${params.system}\n\nSTRICT OUTPUT RULE: Return ONLY raw, valid JSON. Do not include markdown fences, preamble, or commentary.`;
+
+  for (let i = 0; i < modelLadder.length; i++) {
+    const model = modelLadder[i];
+    const timeoutMs = timeouts[i] ?? 9500;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const payload: Record<string, any> = {
+        model,
+        messages: [
+          { role: "system", content: enrichedSystem },
+          { role: "user", content: params.user },
+        ],
+        temperature: params.temperature ?? 0.22,
+        max_tokens: params.maxTokens ?? 1500,
+        stream: false,
+      };
+
+      if (model.includes("llama-3.3-70b")) {
+        payload.response_format = { type: "json_object" };
+      }
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfToken}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        lastError = `HTTP ${res.status} (${model.split("/").pop()} ${errBody.slice(0, 60)})`;
+        continue;
+      }
+
+      const body = await res.json();
+      const rawContent =
+        body?.choices?.[0]?.message?.content || body?.result?.response || "";
+      if (typeof rawContent !== "string" || !rawContent.trim()) {
+        lastError = `empty response from ${model.split("/").pop()}`;
+        continue;
+      }
+
+      const parsed = extractJsonFromModel<T>(rawContent);
+      if (parsed && (!params.validate || params.validate(parsed))) {
+        return { data: parsed, model };
+      }
+      lastError = `invalid JSON shape from ${model.split("/").pop()}`;
+    } catch (err: any) {
+      clearTimeout(timer);
+      lastError =
+        err?.name === "AbortError"
+          ? `timeout (${timeoutMs}ms on ${model.split("/").pop()})`
+          : err?.message || "network error";
+    }
+  }
+
+  throw new Error(`GuruAI structured generation busy (${lastError}). Please tap retry.`);
 }
 
 async function acceptLlama32VisionLicense(cfAccountId: string, cfToken: string): Promise<boolean> {
@@ -188,20 +290,15 @@ export async function callCloudAiVision(params: {
   imageDataUrl: string;
   maxTokens?: number;
 }): Promise<{ content: string; model: string }> {
-  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  if (!cfAccountId || !cfToken) {
-    throw new Error("Cloudflare Workers AI credentials are not configured in Vercel.");
-  }
+  const { cfAccountId, cfToken, url } = getCloudflareConfig();
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`;
-  // 109B MoE Vision -> 24B Dense Vision (no license wall) -> 11B Vision (auto-agree)
+  // 109B MoE Vision (fast 11s cap) -> 24B Mistral Vision (reliable 6-8s) -> 11B Llama 3.2 Vision
   const visionModels = [
     "@cf/meta/llama-4-scout-17b-16e-instruct",
     "@cf/mistralai/mistral-small-3.1-24b-instruct",
     "@cf/meta/llama-3.2-11b-vision-instruct",
   ];
-  const timeouts = [14000, 12000, 10000];
+  const timeouts = [11000, 11000, 10000];
   let lastError = "Vision engine unavailable";
 
   const enrichedSystem = `${GURUAI_PEDAGOGY_CORE}\n\n${params.system}`;
@@ -230,7 +327,7 @@ export async function callCloudAiVision(params: {
             },
           ],
           temperature: 0.2,
-          max_tokens: params.maxTokens ?? 760,
+          max_tokens: params.maxTokens ?? 820,
           stream: false,
         }),
       });
@@ -244,12 +341,11 @@ export async function callCloudAiVision(params: {
 
   for (let i = 0; i < visionModels.length; i++) {
     const model = visionModels[i];
-    const timeoutMs = timeouts[i] ?? 11000;
+    const timeoutMs = timeouts[i] ?? 10500;
 
     try {
       let res = await runVisionRequest(model, timeoutMs);
 
-      // Automatically accept Meta Llama 3.2 license once if Cloudflare returns 403 Model Agreement
       if (res.status === 403 && model.includes("llama-3.2-11b-vision")) {
         const bodyTxt = await res.text().catch(() => "");
         if (bodyTxt.toLowerCase().includes("agreement")) {
@@ -257,11 +353,11 @@ export async function callCloudAiVision(params: {
           if (accepted) {
             res = await runVisionRequest(model, timeoutMs);
           } else {
-            lastError = `HTTP 403 license agreement pending on ${model}`;
+            lastError = `HTTP 403 license pending on ${model}`;
             continue;
           }
         } else {
-          lastError = `HTTP 403 ${bodyTxt.slice(0, 80)}`;
+          lastError = `HTTP 403 ${bodyTxt.slice(0, 70)}`;
           continue;
         }
       }
@@ -273,7 +369,7 @@ export async function callCloudAiVision(params: {
         if (typeof content === "string" && content.trim()) {
           return { content: content.trim(), model };
         }
-        lastError = `empty vision response from ${model}`;
+        lastError = `empty vision response from ${model.split("/").pop()}`;
       } else {
         const txt = await res.text().catch(() => "");
         lastError = `HTTP ${res.status} (${model.split("/").pop()}) ${txt.slice(0, 60)}`;

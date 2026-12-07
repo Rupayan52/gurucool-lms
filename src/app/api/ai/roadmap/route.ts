@@ -1,11 +1,11 @@
-import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
+import { getStudyGoalConfig } from "@/lib/study-goals";
+import { buildPersonalizedAiContext } from "@/lib/guruai-context";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -55,7 +55,7 @@ export async function GET() {
 
     return NextResponse.json({
       studentName: session.name,
-      targetExam: profile?.targetExam || profile?.academicLevel || "Final Exams",
+      targetExam: profile?.targetExam || profile?.academicLevel || "Class 9-12 Boards",
       subjects: regs.map((r) => ({ id: r.subjectId, name: r.subject.name })),
       recentScores: attempts.map((a) => ({
         quizTitle: a.quiz.title,
@@ -75,7 +75,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
     }
 
-    const allowed = await enforceAiRateLimit(`roadmap:${session.userId}`, 10, 60000);
+    const allowed = await enforceAiRateLimit(`roadmap:${session.userId}`, 12, 60000);
     if (!allowed) {
       return NextResponse.json({ error: "Too many roadmap requests. Wait a moment." }, { status: 429 });
     }
@@ -94,53 +94,67 @@ export async function POST(req: Request) {
       weakFocus?: string;
     };
 
+    const [stuProf, userContext] = await Promise.all([
+      prisma.studentProfile
+        .findUnique({ where: { userId: session.userId }, select: { targetExam: true } })
+        .catch(() => null),
+      buildPersonalizedAiContext(
+        session.userId,
+        "STUDENT",
+        `${targetExam} ${weakFocus} ${subjects.join(" ")}`
+      ).catch(() => null),
+    ]);
+
+    const goalCfg = getStudyGoalConfig(stuProf?.targetExam || targetExam);
     const subjectList = subjects.length ? subjects.join(", ") : "Core Subjects";
 
-    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
-    const goalCfg = getStudyGoalConfig(stuProf?.targetExam || targetExam);
     const systemPrompt = [
       goalCfg.aiDirective,
-      "You are Disha, GuruCool's strategic academic planner for Indian students.",
-      "Build a concrete, realistic 7-day actionable study sprint tailored to the student's exam countdown, daily hours, and subjects.",
-      "Return ONLY valid JSON (no markdown fences):",
+      "You are Disha, GuruCool's elite strategic exam planner for Indian students.",
+      "Build a realistic, high-ROI 7-day study sprint grounded in the student's real pending assignments, quiz gaps, exam countdown, and daily hour budget.",
+      "Make every milestone specific and actionable—and craft each `aiPrompt` so tapping it launches a focused coaching session in GuruAI.",
+      userContext?.summaryBlock
+        ? `\n=== LIVE STUDENT DATABASE DOSSIER ===\n${userContext.summaryBlock.slice(0, 1400)}`
+        : "",
+      "JSON schema:",
       "{",
       '  "strategyHeadline": "Motivating 1-sentence strategy summary",',
-      '  "dailySplitSummary": "How to split daily study hours between concepts, practice & revision",',
+      '  "dailySplitSummary": "Exact split of daily hours across concepts, practice & revision",',
       '  "milestones": [',
       "    {",
       '      "id": "m1",',
       '      "dayLabel": "Day 1 • Foundation",',
       '      "subject": "Subject name",',
-      '      "title": "Specific actionable study task",',
+      '      "title": "Concrete actionable study milestone",',
       '      "durationMins": 60,',
       '      "priority": "HIGH",',
-      '      "aiPrompt": "Exact prompt to launch GuruAI to study this milestone"',
+      '      "aiPrompt": "Specific prompt to open GuruAI and execute this milestone"',
       "    }",
       "  ]",
       "}",
     ].join("\n");
 
-    const userPrompt = `Student: ${session.name}. Target Exam: ${targetExam}. Days left: ${daysRemaining}. Daily study budget: ${dailyHours} hrs/day. Subjects: ${subjectList}. ${
+    const userPrompt = `Student: ${session.name}. Target Exam: ${goalCfg.examLevel} (${targetExam}). Days left: ${daysRemaining}. Daily study budget: ${dailyHours} hrs/day. Subjects: ${subjectList}. ${
       weakFocus ? `Priority weak area: ${weakFocus}.` : ""
     } Create 7 concrete daily milestones (m1 to m7). Return strict JSON.`;
 
-    const { content } = await callCloudAiText({
+    const { data: parsed, model } = await callCloudAiJson<RoadmapPlan>({
       system: systemPrompt,
       user: userPrompt,
-      maxTokens: 1300,
-      temperature: 0.3,
+      task: "REASONING",
+      maxTokens: 1550,
+      temperature: 0.25,
+      validate: (d) => Array.isArray(d?.milestones) && d.milestones.length >= 3,
     });
-
-    const parsed = extractJsonFromModel<RoadmapPlan>(content);
-    if (!parsed?.milestones?.length) {
-      return NextResponse.json({ error: "Could not build roadmap. Please retry." }, { status: 502 });
-    }
 
     return NextResponse.json({
       success: true,
+      model,
       plan: {
-        strategyHeadline: parsed.strategyHeadline || `Focused ${daysRemaining}-day sprint for ${targetExam}`,
-        dailySplitSummary: parsed.dailySplitSummary || `${dailyHours} hrs/day balanced across theory and active recall`,
+        strategyHeadline:
+          parsed.strategyHeadline || `Focused ${daysRemaining}-day sprint for ${targetExam}`,
+        dailySplitSummary:
+          parsed.dailySplitSummary || `${dailyHours} hrs/day balanced across theory and active recall`,
         milestones: parsed.milestones.map((m, idx) => ({
           id: m.id || `m-${idx + 1}`,
           dayLabel: m.dayLabel || `Day ${idx + 1}`,

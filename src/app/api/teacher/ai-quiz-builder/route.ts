@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
 import {
-  callCloudAiText,
+  callCloudAiJson,
   enforceAiRateLimit,
-  extractJsonFromModel,
 } from "@/lib/guruai-engine";
 
 export const maxDuration = 60;
@@ -132,13 +131,14 @@ export async function POST(req: Request) {
       });
     }
 
-    // Default: GENERATE
-    const allowed = await enforceAiRateLimit(`teacher_quiz:${session.userId}`, 12, 60000);
+    const allowed = await enforceAiRateLimit(`teacher_quiz:${session.userId}`, 15, 60000);
     if (!allowed) {
       return NextResponse.json({ error: "Please wait a moment before generating another quiz." }, { status: 429 });
     }
 
     const {
+      subjectId,
+      moduleId,
       subjectName = "Science",
       topic = "Core Concepts",
       sourceNotes = "",
@@ -146,6 +146,8 @@ export async function POST(req: Request) {
       count = 6,
       pointsPerQuestion = 1,
     } = body as {
+      subjectId?: string;
+      moduleId?: string;
       subjectName?: string;
       topic?: string;
       sourceNotes?: string;
@@ -157,10 +159,32 @@ export async function POST(req: Request) {
     const safeCount = Math.min(15, Math.max(3, Number(count) || 6));
     const safePoints = Math.max(1, Number(pointsPerQuestion) || 1);
 
+    // Auto-ground against the teacher's existing uploaded notes if sourceNotes wasn't pasted
+    let syllabusContext = sourceNotes.trim().slice(0, 2400);
+    if (!syllabusContext && (moduleId || subjectId)) {
+      const targetTopics = moduleId
+        ? await prisma.topicContent.findMany({ where: { moduleId }, take: 5 }).catch(() => [])
+        : subjectId
+        ? await prisma.topicContent
+            .findMany({
+              where: { module: { subjectId, teacherId: session.userId } },
+              take: 4,
+              orderBy: { createdAt: "desc" },
+            })
+            .catch(() => [])
+        : [];
+      syllabusContext = targetTopics
+        .filter((t) => t.bodyText?.trim())
+        .map((t) => `[${t.title}]: ${t.bodyText!.slice(0, 450)}`)
+        .join("\n")
+        .slice(0, 1800);
+    }
+
     const systemPrompt = [
       "You are an expert Indian university and board faculty assessment designer.",
-      "Generate rigorous, unambiguous MCQs with exactly 4 options and 1 verified correct option index (0-3).",
-      "Return ONLY valid JSON (no markdown fences):",
+      "Generate rigorous, unambiguous MCQs with 4 distinct options (strong conceptual distractors, no 'All of the above') and 1 verified correctIndex (0-3).",
+      "Verify all arithmetic and scientific facts silently so every answer key is 100% accurate.",
+      "JSON schema:",
       "{",
       '  "title": "Crisp quiz title",',
       '  "description": "1-sentence assessment scope",',
@@ -175,24 +199,36 @@ export async function POST(req: Request) {
       "}",
     ].join("\n");
 
-    const userPrompt = `Create ${safeCount} ${difficulty}-level MCQs for Subject: "${subjectName}", Chapter/Topic: "${topic}". ${
-      sourceNotes.trim() ? `Base questions closely on these faculty notes:\n"""${sourceNotes.trim().slice(0, 2200)}"""\n` : ""
-    }Return strict JSON.`;
+    const userPrompt = [
+      `Create ${safeCount} ${difficulty}-level MCQs for Subject: "${subjectName}", Chapter/Topic: "${topic}".`,
+      syllabusContext ? `Ground questions directly in these faculty lecture notes:\n"""${syllabusContext}"""` : "",
+      "Return strict JSON.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
-    const { content } = await callCloudAiText({
-      system: systemPrompt,
-      user: userPrompt,
-      maxTokens: safeCount > 8 ? 2600 : 1800,
-      temperature: 0.25,
-    });
-
-    const parsed = extractJsonFromModel<{
+    const { data: parsed, model } = await callCloudAiJson<{
       title?: string;
       description?: string;
       questions?: DraftQuestion[];
-    }>(content);
+    }>({
+      system: systemPrompt,
+      user: userPrompt,
+      task: "REASONING",
+      maxTokens: safeCount > 8 ? 2800 : 1900,
+      temperature: 0.22,
+      validate: (d) =>
+        Array.isArray(d?.questions) &&
+        d.questions.some(
+          (q) =>
+            typeof q?.questionText === "string" &&
+            Array.isArray(q?.options) &&
+            q.options.length === 4 &&
+            typeof q?.correctIndex === "number"
+        ),
+    });
 
-    const validQuestions = (parsed?.questions || []).filter(
+    const validQuestions = (parsed.questions || []).filter(
       (q) =>
         q &&
         typeof q.questionText === "string" &&
@@ -201,15 +237,12 @@ export async function POST(req: Request) {
         typeof q.correctIndex === "number"
     );
 
-    if (validQuestions.length === 0) {
-      return NextResponse.json({ error: "AI returned an incomplete quiz. Tap Generate again." }, { status: 502 });
-    }
-
     return NextResponse.json({
       success: true,
+      model,
       draft: {
-        title: parsed?.title || `${subjectName}: ${topic} Quiz`,
-        description: parsed?.description || `${difficulty}-level assessment covering ${topic}.`,
+        title: parsed.title || `${subjectName}: ${topic} Quiz`,
+        description: parsed.description || `${difficulty}-level assessment covering ${topic}.`,
         questions: validQuestions.map((q) => ({
           questionText: q.questionText,
           options: q.options.slice(0, 4),
