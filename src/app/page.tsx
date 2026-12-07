@@ -24,6 +24,17 @@ interface DoubtSample {
   examTip: string;
 }
 
+interface HeritagePoster {
+  id: string;
+  eyebrow: string;
+  title: string;
+  caption: string;
+  src: string;
+  badge: string;
+  accent: string;
+  cta?: { label: string; href: string };
+}
+
 const DOUBT_SAMPLES: DoubtSample[] = [
   {
     id: "ice",
@@ -31,8 +42,8 @@ const DOUBT_SAMPLES: DoubtSample[] = [
     question: "Why does ice float on water even though it is a solid?",
     steps: [
       "Most liquids shrink and get heavier when frozen—water does the exact opposite.",
-      "As water freezes, molecules lock into open hexagonal rings with empty pockets between them.",
-      "Because the same weight takes up more volume, ice is ~9% less dense than liquid water and floats.",
+      "As water freezes, molecules lock into open hexagonal rings with tiny pockets between them.",
+      "Because the same weight takes up more space, ice becomes ~9% lighter than liquid water and floats.",
     ],
     examTip: "Exam keyword: 'Open cage-like hydrogen-bonded structure reduces density.'",
   },
@@ -41,9 +52,9 @@ const DOUBT_SAMPLES: DoubtSample[] = [
     tag: "Maths • Rapid Shortcut",
     question: "How do I stop mixing up sin, cos, and tan in exams?",
     steps: [
-      "Remember the classic rhythm: Pandit Badri Prasad / Har Har Bole (P-B-P / H-H-B).",
+      "Use the timeless rhythm: Pandit Badri Prasad / Har Har Bole (P-B-P / H-H-B).",
       "Read vertically: Sin = P/H, Cos = B/H, and Tan = P/B.",
-      "Quick check: Hypotenuse is always longest, so sin and cos never exceed 1.",
+      "Quick sanity check: Hypotenuse is always longest, so sin and cos never exceed 1.",
     ],
     examTip: "Always label Perpendicular (P) directly opposite angle θ before substituting.",
   },
@@ -53,10 +64,44 @@ const DOUBT_SAMPLES: DoubtSample[] = [
     question: "What does the Nernst equation mean in plain English?",
     steps: [
       "Standard voltage (E°) only holds in textbook lab conditions (1 M concentration, 298 K).",
-      "As a real battery runs, reactant concentration drops and voltage shifts.",
+      "As a real battery runs, reactant concentrations drop and cell voltage shifts.",
       "The Nernst equation updates E° to give the cell's exact live voltage right now.",
     ],
     examTip: "At 298 K, skip long constants and jump straight to E = E° − (0.0591 / n) log Q.",
+  },
+];
+
+const HERITAGE_POSTERS: HeritagePoster[] = [
+  {
+    id: "charitable",
+    eyebrow: "Education for All • Mission",
+    title: "GuruCool Charitable Class",
+    caption:
+      "Free & subsidized classes in loving memory of Late Sova Rani Chatterjee & Late Nil Ratan Banerjee—with up to 50%–75% scholarships for deserving students.",
+    src: "/posters/charitable-class.jpg",
+    badge: "No Child Left Behind",
+    accent: "from-amber-600 to-orange-600",
+    cta: { label: "Call / WhatsApp +91 98364 83772", href: "tel:+919836483772" },
+  },
+  {
+    id: "gnovatech",
+    eyebrow: "Our Ecosystem • Five Pillars",
+    title: "House of GnOvATech",
+    caption:
+      "Uniting Research, Innovation, Entrepreneurship, Marketing, and Scaling across our sister ventures: Innovative Solutions, GuruCool, and Tok Jhal Misti Productions.",
+    src: "/posters/house-of-gnovatech.jpg",
+    badge: "Swopno Theke Bastob",
+    accent: "from-indigo-700 to-violet-700",
+  },
+  {
+    id: "tjm",
+    eyebrow: "Culture & Storytelling",
+    title: "Tok Jhal Misti Productions",
+    caption:
+      "Rooted in Bengal's spirit of art, cinema, and community impact—building dreams forward by standing beside people, never leaving anyone behind.",
+    src: "/posters/tok-jhal-misti.jpg",
+    badge: "Made in India",
+    accent: "from-rose-700 to-amber-600",
   },
 ];
 
@@ -73,28 +118,28 @@ const ROLE_DATA: Record<
     eyebrow: "For Students & Parents",
     title: "Study with a clear mind, not ten scattered apps.",
     subtitle:
-      "Live classes, teacher notes, personalized GuruAI tutoring, and progress tracking inside one calm, focused space.",
+      "Live classes, teacher notes, personalized GuruAI tutoring, and daily revision inside one calm, focused space.",
     cards: [
       {
         num: "01",
         title: "24/7 GuruAI synced to your syllabus",
-        copy: "Ask any doubt at midnight in English or Hinglish. GuruAI knows your enrolled subjects, weak topics, and professor's notes—or escalates straight to faculty.",
+        copy: "Ask any doubt at midnight in English or Hinglish. GuruAI knows your enrolled subjects and notes—or escalates straight to faculty.",
         pill: "1–3s Cloud AI",
-        accent: "from-indigo-500 to-violet-500",
+        accent: "from-indigo-600 to-violet-600",
       },
       {
         num: "02",
         title: "Front-bench live classes anywhere",
-        copy: "Join Jitsi live classrooms smoothly even on standard 4G mobile data. Every slide, note, and chapter assignment stays neatly organized.",
+        copy: "Join low-data live classrooms smoothly even on ordinary 4G mobile data. Every slide, note, and assignment stays neatly under its chapter.",
         pill: "Low-Data Live",
-        accent: "from-sky-500 to-cyan-500",
+        accent: "from-amber-600 to-orange-600",
       },
       {
         num: "03",
         title: "Walk into exams knowing where you stand",
-        copy: "Zero scary analytics jargon. See exactly which chapters are rock-solid and which two topics need 20 minutes of revision today.",
+        copy: "Zero confusing jargon. See exactly which chapters are rock-solid and which two topics actually need 20 minutes of revision today.",
         pill: "Smart Revision",
-        accent: "from-emerald-500 to-teal-500",
+        accent: "from-emerald-600 to-teal-600",
       },
     ],
   },
@@ -102,28 +147,28 @@ const ROLE_DATA: Record<
     eyebrow: "For Educators & Coaching Faculty",
     title: "Teach at your best—without WhatsApp chaos.",
     subtitle:
-      "Protect your personal phone number, separate every batch cleanly, and let GuruAI Co-Pilot handle repetitive prep.",
+      "Protect your personal phone number, keep every batch structured, and let GuruAI Co-Pilot speed up daily prep.",
     cards: [
       {
         num: "01",
         title: "Faculty AI Co-Pilot synced to rosters",
-        copy: "Spot struggling students instantly, draft crisp doubt replies in one tap, and generate chapter MCQs with answer keys in seconds.",
+        copy: "Spot struggling students early, draft crisp doubt replies in one tap, and publish chapter quizzes and notes in seconds.",
         pill: "Faculty Co-Pilot",
-        accent: "from-rose-500 to-pink-500",
+        accent: "from-rose-600 to-pink-600",
       },
       {
         num: "02",
         title: "Structured rooms per batch & subject",
-        copy: "Physics never mixes with Chemistry, and Class 10 never collides with Class 12. Publish notes, assignments, and notices cleanly.",
+        copy: "Physics never mixes with Chemistry, and Class 10 never collides with Class 12. Share notes, tests, and notices cleanly.",
         pill: "Zero Batch Clutter",
-        accent: "from-indigo-500 to-blue-500",
+        accent: "from-indigo-600 to-blue-600",
       },
       {
         num: "03",
-        title: "Go live in one tap",
-        copy: "Launch interactive live classes from your laptop or phone, log attendance automatically, and resolve high-priority doubts 1-on-1.",
+        title: "Start class in one tap",
+        copy: "Go live from phone or laptop in seconds, track attendance effortlessly, and resolve high-priority doubts 1-on-1.",
         pill: "Live Studio",
-        accent: "from-amber-500 to-orange-500",
+        accent: "from-amber-600 to-orange-600",
       },
     ],
   },
@@ -138,8 +183,14 @@ function Tilt3DCard({
 }) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [8, -8]), { stiffness: 260, damping: 24 });
-  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-8, 8]), { stiffness: 260, damping: 24 });
+  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [7, -7]), {
+    stiffness: 260,
+    damping: 26,
+  });
+  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-7, 7]), {
+    stiffness: 260,
+    damping: 26,
+  });
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -172,44 +223,43 @@ export default function LandingPage() {
   const [customInput, setCustomInput] = useState("");
   const [customPreview, setCustomPreview] = useState<string | null>(null);
   const [roleView, setRoleView] = useState<RoleView>("student");
+  const [lightboxPoster, setLightboxPoster] = useState<HeritagePoster | null>(null);
 
-  // Global scroll progress beam
+  // Global scroll progress hairline
   const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 240, damping: 32, restDelta: 0.001 });
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
+  const mandalaRotate = useTransform(scrollYProgress, [0, 1], [0, 95]);
 
-  // Hero 3D parallax refs
+  // Hero 3D parallax
   const heroRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  const heroTitleY = useTransform(heroScroll, [0, 1], [0, -64]);
-  const heroTitleOpacity = useTransform(heroScroll, [0, 0.85], [1, 0.25]);
-  const heroCardRotateX = useTransform(heroScroll, [0, 1], [10, 0]);
-  const heroCardScale = useTransform(heroScroll, [0, 1], [0.96, 1.03]);
-  const orbLeftY = useTransform(heroScroll, [0, 1], [0, 120]);
-  const orbRightY = useTransform(heroScroll, [0, 1], [0, -90]);
+  const heroTitleY = useTransform(heroScroll, [0, 1], [0, -44]);
+  const heroCardRotateX = useTransform(heroScroll, [0, 1], [9, 0]);
+  const heroCardScale = useTransform(heroScroll, [0, 1], [0.97, 1.02]);
 
-  // Stage 2: Sticky Scroll-Scrubbed 3D Classroom Assembly
+  // Stage 2: Scroll-scrubbed 3D Classroom Console
   const stageRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress: stageProgress } = useScroll({
     target: stageRef,
     offset: ["start end", "end start"],
   });
   const smoothStage = useSpring(stageProgress, { stiffness: 140, damping: 24 });
-  const deviceRotateX = useTransform(smoothStage, [0.08, 0.48, 0.88], [22, 0, -10]);
-  const deviceRotateY = useTransform(smoothStage, [0.08, 0.48, 0.88], [-16, 0, 12]);
-  const deviceScale = useTransform(smoothStage, [0.08, 0.48, 0.88], [0.86, 1.02, 0.94]);
-  const floatLeftX = useTransform(smoothStage, [0.12, 0.5, 0.85], [-40, -14, -54]);
-  const floatLeftY = useTransform(smoothStage, [0.12, 0.5, 0.85], [50, -10, -45]);
-  const floatRightX = useTransform(smoothStage, [0.12, 0.5, 0.85], [40, 14, 54]);
-  const floatRightY = useTransform(smoothStage, [0.12, 0.5, 0.85], [-40, 12, 50]);
+  const deviceRotateX = useTransform(smoothStage, [0.08, 0.5, 0.9], [16, 0, -8]);
+  const deviceRotateY = useTransform(smoothStage, [0.08, 0.5, 0.9], [-12, 0, 10]);
+  const deviceScale = useTransform(smoothStage, [0.08, 0.5, 0.9], [0.9, 1.01, 0.95]);
 
   // Stage 5: Scroll-linked vertical habit line
   const rhythmRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress: rhythmScroll } = useScroll({
     target: rhythmRef,
-    offset: ["start 0.75", "end 0.65"],
+    offset: ["start 0.78", "end 0.65"],
   });
   const rhythmLineScale = useSpring(rhythmScroll, { stiffness: 180, damping: 28 });
 
@@ -223,284 +273,315 @@ export default function LandingPage() {
   const activeRoleData = ROLE_DATA[roleView];
 
   return (
-    <div className="min-h-screen bg-[#070912] text-slate-100 selection:bg-indigo-500 selection:text-white overflow-x-clip">
-      {/* STICKY GLASS NAVBAR + ULTRA-THIN SCROLL PROGRESS BEAM */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#070912]/75 backdrop-blur-xl border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <img
-              src="/gurucool-logo.svg"
-              alt="GuruCool"
-              className="w-9 h-9 rounded-xl border border-indigo-400/30 shadow-md group-hover:scale-105 transition-transform"
-            />
-            <div className="leading-tight">
-              <span className="text-sm sm:text-base font-black tracking-tight text-white block">
-                GuruCool
-              </span>
-              <span className="text-[10px] font-semibold text-indigo-300/80 block">
-                by House of GnOvATech
-              </span>
-            </div>
-          </Link>
+    <div className="relative min-h-screen bg-[#FAF5EB] text-[#171B2E] selection:bg-amber-200 selection:text-[#171B2E] overflow-x-clip">
+      {/* WHISPER-THIN 2PX SCROLL HAIRLINE (NO HEADER BAR) */}
+      <motion.div
+        style={{ scaleX }}
+        className="fixed top-0 left-0 right-0 z-50 h-[2.5px] origin-left bg-gradient-to-r from-amber-600 via-indigo-600 to-emerald-600 pointer-events-none"
+      />
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
-            <a href="#experience" className="hover:text-white transition-colors">
-              3D Classroom
-            </a>
-            <a href="#sandbox" className="hover:text-white transition-colors">
-              Try GuruAI
-            </a>
-            <a href="#roles" className="hover:text-white transition-colors">
-              Students &amp; Faculty
-            </a>
-            <a href="#rhythm" className="hover:text-white transition-colors">
-              Daily Rhythm
-            </a>
-          </nav>
+      {/* FIXED ARTISTIC WARM PARCHMENT & WATERCOLOR CANVAS */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        {/* Sunlit Saffron & Terracotta Gouache Blooms */}
+        <div className="absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full bg-amber-300/30 blur-[110px]" />
+        <div className="absolute top-[22%] -right-28 w-[380px] h-[380px] rounded-full bg-indigo-300/22 blur-[115px]" />
+        <div className="absolute top-[56%] -left-24 w-[360px] h-[360px] rounded-full bg-rose-200/30 blur-[110px]" />
+        <div className="absolute bottom-[-8%] right-[-10%] w-[440px] h-[440px] rounded-full bg-amber-200/35 blur-[120px]" />
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/login"
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/register"
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white text-xs font-extrabold shadow-[0_8px_24px_rgba(99,102,241,0.4)] hover:brightness-110 transition-all"
-            >
-              Get Started →
-            </Link>
-          </div>
-        </div>
-        <motion.div
-          style={{ scaleX }}
-          className="h-[2px] origin-left bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400"
-        />
-      </header>
-
-      {/* ===================================================================== */}
-      {/* STAGE 1: IMMERSIVE 3D SPATIAL HERO                                    */}
-      {/* ===================================================================== */}
-      <section
-        ref={heroRef}
-        className="relative pt-28 sm:pt-36 pb-20 sm:pb-28 px-4 sm:px-6 overflow-hidden"
-      >
-        {/* Parallax Depth Light Orbs + Perspective Grid */}
-        <motion.div
-          style={{ y: orbLeftY }}
-          className="pointer-events-none absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-indigo-600/25 blur-[120px]"
-        />
-        <motion.div
-          style={{ y: orbRightY }}
-          className="pointer-events-none absolute top-28 -right-24 w-[380px] h-[380px] rounded-full bg-sky-500/20 blur-[120px]"
-        />
+        {/* Subtle Archival Dot-Lattice Paper Texture */}
         <div
-          className="pointer-events-none absolute inset-0 opacity-[0.14]"
+          className="absolute inset-0 opacity-[0.42]"
           style={{
             backgroundImage:
-              "linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px)",
-            backgroundSize: "52px 52px",
-            maskImage: "radial-gradient(ellipse at 50% 25%, black 35%, transparent 78%)",
+              "radial-gradient(rgba(120, 88, 48, 0.14) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
           }}
         />
 
-        <div className="relative z-10 max-w-6xl mx-auto text-center space-y-8">
-          <motion.div
-            style={{ y: heroTitleY, opacity: heroTitleOpacity }}
-            className="space-y-6 max-w-3xl mx-auto"
-          >
+        {/* Rotating Geometric Heritage Astrolabe Watermark */}
+        <motion.svg
+          style={{ rotate: mandalaRotate }}
+          viewBox="0 0 600 600"
+          fill="none"
+          className="absolute -top-32 right-1/2 translate-x-1/2 w-[620px] h-[620px] sm:w-[760px] sm:h-[760px] text-amber-800/[0.06]"
+        >
+          <circle cx="300" cy="300" r="260" stroke="currentColor" strokeWidth="1.2" strokeDasharray="6 8" />
+          <circle cx="300" cy="300" r="205" stroke="currentColor" strokeWidth="1" />
+          <circle cx="300" cy="300" r="145" stroke="currentColor" strokeWidth="1" strokeDasharray="3 6" />
+          <polygon points="300,45 520,425 80,425" stroke="currentColor" strokeWidth="0.9" />
+          <polygon points="300,555 520,175 80,175" stroke="currentColor" strokeWidth="0.9" />
+        </motion.svg>
+      </div>
+
+      {/* =================================================================== */}
+      {/* STAGE 1: NATIVE APP-FIRST WELCOME HERO (ZERO HEADER)                */}
+      {/* =================================================================== */}
+      <section
+        ref={heroRef}
+        className="relative z-10 pt-9 sm:pt-14 pb-16 sm:pb-24 px-5 sm:px-6"
+      >
+        <div className="max-w-5xl mx-auto text-center space-y-7">
+          <motion.div style={{ y: heroTitleY }} className="space-y-5 max-w-2xl mx-auto">
+            {/* Compact Centered Brand Crest (Replaces Website Header) */}
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: EASE }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md text-xs font-bold text-indigo-200"
+              transition={{ duration: 0.55, ease: EASE }}
+              className="flex flex-col items-center gap-2.5"
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Bachhon Ki Nayi Udaan • Built in India</span>
+              <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-amber-900/10 shadow-[0_8px_24px_rgba(120,88,48,0.08)]">
+                <img
+                  src="/gurucool-logo.svg"
+                  alt="GuruCool"
+                  className="w-9 h-9 rounded-xl object-cover border border-amber-900/10"
+                />
+                <div className="text-left leading-tight">
+                  <span className="text-sm font-black tracking-tight text-[#171B2E] block">
+                    GuruCool
+                  </span>
+                  <span className="text-[10.5px] font-bold text-amber-800/80 block">
+                    House of GnOvATech
+                  </span>
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100/75 border border-amber-700/15 text-[11px] font-extrabold text-amber-950 tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                <span>Bachhon Ki Nayi Udaan • Made in India</span>
+              </div>
             </motion.div>
 
             <motion.h1
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
-              className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.05] text-white"
+              transition={{ duration: 0.65, delay: 0.08, ease: EASE }}
+              className="text-[36px] sm:text-6xl font-black tracking-tight leading-[1.06] text-[#14192D]"
             >
               Where studying finally feels{" "}
-              <span className="bg-gradient-to-r from-indigo-400 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-indigo-700 via-violet-700 to-amber-700 bg-clip-text text-transparent">
                 calm, personal &amp; clear.
               </span>
             </motion.h1>
 
             <motion.p
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.16, ease: EASE }}
-              className="text-sm sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed"
+              transition={{ duration: 0.65, delay: 0.14, ease: EASE }}
+              className="text-[14.5px] sm:text-lg text-[#4B5166] max-w-xl mx-auto leading-relaxed font-medium"
             >
-              Join low-data live classes, clear doubts in 2 seconds with a 24/7 AI tutor synced to
-              your syllabus, and connect directly with your teachers—zero WhatsApp clutter.
+              Low-data live classes, instant 24/7 GuruAI synced to your syllabus, and direct teacher
+              mentorship—all inside one peaceful room.
             </motion.p>
 
+            {/* Clean App Entry Actions */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.24, ease: EASE }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2"
+              transition={{ duration: 0.65, delay: 0.2, ease: EASE }}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1 max-w-md sm:max-w-none mx-auto"
             >
               <Link
                 href="/login"
-                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white text-slate-950 font-extrabold text-sm shadow-[0_14px_40px_rgba(255,255,255,0.2)] hover:scale-[1.02] transition-transform"
+                className="px-7 py-3.5 rounded-2xl bg-[#161D38] hover:bg-[#1E274B] text-white font-extrabold text-sm shadow-[0_14px_30px_rgba(22,29,56,0.24)] transition-all text-center"
               >
                 Enter Classroom →
               </Link>
-              <a
-                href="#experience"
-                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 text-white font-bold text-sm backdrop-blur-md transition-colors"
+              <Link
+                href="/register"
+                className="px-7 py-3.5 rounded-2xl bg-white/85 hover:bg-white border border-amber-900/15 text-[#171B2E] font-extrabold text-sm shadow-[0_6px_18px_rgba(120,88,48,0.07)] transition-all text-center"
               >
-                Scroll to Explore in 3D ↓
-              </a>
+                Create Free Account
+              </Link>
             </motion.div>
 
-            <div className="flex items-center justify-center gap-4 sm:gap-7 flex-wrap text-[11.5px] font-semibold text-slate-400 pt-1">
-              <span>✓ 24/7 Cloud GuruAI (1–3s replies)</span>
+            <div className="flex items-center justify-center gap-x-5 gap-y-2 flex-wrap text-[11.5px] font-bold text-[#5C6277] pt-1">
+              <span>✓ 24/7 Cloud GuruAI</span>
               <span>✓ Smooth on 4G / 5G</span>
               <span>✓ Android, Windows &amp; Web</span>
             </div>
           </motion.div>
 
-          {/* Interactive 3D Floating Preview Card */}
-          <div style={{ perspective: 1400 }} className="pt-4 sm:pt-8 max-w-4xl mx-auto">
+          {/* Cleanly Aligned 3D Floating Workspace Preview */}
+          <div style={{ perspective: 1400 }} className="pt-2 sm:pt-6 max-w-4xl mx-auto">
             <motion.div
               style={{
                 rotateX: heroCardRotateX,
                 scale: heroCardScale,
                 transformStyle: "preserve-3d",
               }}
-              className="relative rounded-[28px] p-[1px] bg-gradient-to-b from-indigo-400/50 via-white/15 to-transparent shadow-[0_30px_100px_rgba(79,70,229,0.32)]"
+              className="rounded-[28px] bg-white/88 backdrop-blur-xl border border-amber-900/12 shadow-[0_24px_70px_rgba(23,27,46,0.1)] p-4 sm:p-6 text-left space-y-4"
             >
-              <div className="rounded-[27px] bg-[#0D1120]/95 backdrop-blur-2xl p-5 sm:p-7 text-left space-y-5">
-                <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                    <span className="ml-2 text-xs font-bold text-slate-400">
-                      GuruCool Workspace • Live Sync
-                    </span>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold">
-                    ● Cloud AI Online
+              {/* Single-Line Clean Status Bar (No Wrapping) */}
+              <div className="flex items-center justify-between gap-2 border-b border-amber-900/10 pb-3.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="ml-1 text-xs font-extrabold text-[#3B4259] truncate">
+                    GuruCool Workspace
                   </span>
                 </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold whitespace-nowrap shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Cloud AI Live
+                </span>
+              </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Tilt3DCard>
-                    <div className="h-full rounded-2xl bg-gradient-to-br from-indigo-600/30 to-violet-600/15 border border-indigo-400/30 p-4 space-y-2.5">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300">
-                        GuruAI Personal Tutor
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                <Tilt3DCard>
+                  <div className="h-full rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50/70 border border-indigo-200/70 p-4 space-y-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">
+                      GuruAI Personal Tutor
+                    </span>
+                    <p className="text-sm font-extrabold text-[#14192D] leading-snug">
+                      “Explain the Nernst equation at 298 K”
+                    </p>
+                    <p className="text-xs text-[#4E556B] leading-relaxed">
+                      Use{" "}
+                      <code className="px-1.5 py-0.5 rounded bg-indigo-100/80 text-indigo-900 font-bold">
+                        E = E° − (0.0591/n) log Q
+                      </code>
+                      —synced to your Chemistry notes.
+                    </p>
+                  </div>
+                </Tilt3DCard>
+
+                <Tilt3DCard>
+                  <div className="h-full rounded-2xl bg-gradient-to-br from-amber-50/80 via-white to-orange-50/60 border border-amber-200/80 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+                        Live Classroom
                       </span>
-                      <p className="text-sm font-extrabold text-white">
-                        “Explain the Nernst equation at 298 K”
-                      </p>
-                      <p className="text-xs text-slate-300 leading-relaxed">
-                        Use <code className="px-1.5 py-0.5 rounded bg-white/10 text-sky-300">E = E° − (0.0591/n) log Q</code>.
-                        Synced with your Chemistry notes.
-                      </p>
+                      <span className="text-[10px] font-extrabold text-rose-600">● LIVE</span>
                     </div>
-                  </Tilt3DCard>
+                    <p className="text-sm font-extrabold text-[#14192D] leading-snug">
+                      Organic Chemistry — Batch A
+                    </p>
+                    <p className="text-xs text-[#4E556B] leading-relaxed">
+                      Low-bandwidth HD audio &amp; whiteboard slides archived cleanly under the chapter.
+                    </p>
+                  </div>
+                </Tilt3DCard>
 
-                  <Tilt3DCard>
-                    <div className="h-full rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">
-                          Live Jitsi Classroom
-                        </span>
-                        <span className="text-[10px] font-bold text-rose-400">● LIVE</span>
-                      </div>
-                      <p className="text-sm font-extrabold text-white">
-                        Organic Chemistry — Batch A
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        Low-bandwidth HD audio &amp; whiteboard slides saved automatically.
-                      </p>
-                    </div>
-                  </Tilt3DCard>
-
-                  <Tilt3DCard>
-                    <div className="h-full rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-2.5">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                        Exam Readiness
+                <Tilt3DCard>
+                  <div className="h-full rounded-2xl bg-gradient-to-br from-emerald-50/75 via-white to-teal-50/50 border border-emerald-200/75 p-4 space-y-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+                      Exam Readiness
+                    </span>
+                    <div className="flex items-end gap-2">
+                      <span className="text-3xl font-black text-[#14192D] leading-none">92%</span>
+                      <span className="text-xs font-extrabold text-emerald-700 pb-0.5">
+                        Top 5% Batch
                       </span>
-                      <div className="flex items-end gap-2">
-                        <span className="text-3xl font-black text-white">92%</span>
-                        <span className="text-xs font-bold text-emerald-400 pb-1">Top 5% Batch</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                        <div className="w-[92%] h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400" />
-                      </div>
                     </div>
-                  </Tilt3DCard>
-                </div>
+                    <div className="h-2 rounded-full bg-emerald-100 overflow-hidden">
+                      <div className="w-[92%] h-full rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500" />
+                    </div>
+                  </div>
+                </Tilt3DCard>
               </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* STAGE 2: SCROLL-SCRUBBED 3D CLASSROOM ASSEMBLY                        */}
-      {/* ===================================================================== */}
-      <section
-        id="experience"
-        ref={stageRef}
-        className="relative py-20 sm:py-28 px-4 sm:px-6 bg-gradient-to-b from-[#070912] via-[#0B1024] to-[#070912]"
-      >
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 space-y-3">
-            <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-indigo-400">
-              Spatial Scroll Experience
+      {/* =================================================================== */}
+      {/* STAGE 2: HOUSE OF GNOVATECH — MISSION, HERITAGE & POSTERS GALLERY   */}
+      {/* =================================================================== */}
+      <section className="relative z-10 py-14 sm:py-22 px-5 sm:px-6">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 border border-amber-700/15 text-[10.5px] font-extrabold uppercase tracking-[0.18em] text-amber-900">
+              House of GnOvATech • Vision &amp; Heart
             </span>
-            <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-              Every tool orbits your study flow.
+            <h2 className="text-2xl sm:text-5xl font-black tracking-tight text-[#14192D] leading-tight">
+              Built on culture, research &amp; education for every child.
             </h2>
-            <p className="text-sm sm:text-base text-slate-400">
-              Scroll to watch GuruCool&apos;s Student &amp; Faculty workspace lock into focus—AI
-              tutoring, live broadcasts, and mentor escalations working as one system.
+            <p className="text-xs sm:text-base text-[#52586D] leading-relaxed">
+              Swipe across our story—tap any poster to view full-screen.
             </p>
           </div>
 
-          <div
-            style={{ perspective: 1500 }}
-            className="relative max-w-4xl mx-auto flex items-center justify-center py-6 sm:py-12"
-          >
-            {/* Orbiting Left 3D HUD Card */}
-            <motion.div
-              style={{ x: floatLeftX, y: floatLeftY }}
-              className="hidden md:block absolute -left-8 top-10 z-20 w-56 rounded-2xl bg-[#11172B]/90 backdrop-blur-xl border border-indigo-400/30 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
-            >
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                ⚡ Exam Shortcut
-              </span>
-              <p className="text-xs font-bold text-white mt-1">
-                10-second mnemonic cards generated on demand for every chapter.
-              </p>
-            </motion.div>
+          {/* Mobile: Horizontal Snap Carousel (Zero Cropping) | Desktop: Balanced 3-Column Museum Triptych */}
+          <div className="flex md:grid md:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-3 -mx-5 px-5 md:mx-0 md:px-0 hide-scrollbar">
+            {HERITAGE_POSTERS.map((poster) => (
+              <div
+                key={poster.id}
+                className="w-[84vw] max-w-[340px] md:w-auto md:max-w-none shrink-0 snap-center"
+              >
+                <Tilt3DCard>
+                  <article className="h-full rounded-[26px] bg-white/92 backdrop-blur-xl border border-amber-900/12 shadow-[0_18px_48px_rgba(68,46,20,0.1)] p-3.5 flex flex-col justify-between gap-4">
+                    <div className="space-y-3.5">
+                      {/* Full-Frame Poster Display (w-full h-auto -> Zero Awkward Cropping) */}
+                      <button
+                        type="button"
+                        onClick={() => setLightboxPoster(poster)}
+                        className="group relative block w-full rounded-[18px] overflow-hidden bg-[#F3EAD8] border border-amber-900/10 shadow-inner text-left"
+                      >
+                        <img
+                          src={poster.src}
+                          alt={poster.title}
+                          loading="lazy"
+                          className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
+                        />
+                        <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[#14192D]/80 backdrop-blur-md text-white text-[10px] font-extrabold shadow-sm">
+                          Tap to zoom ⤢
+                        </span>
+                      </button>
 
-            {/* Orbiting Right 3D HUD Card */}
-            <motion.div
-              style={{ x: floatRightX, y: floatRightY }}
-              className="hidden md:block absolute -right-8 bottom-10 z-20 w-56 rounded-2xl bg-[#11172B]/90 backdrop-blur-xl border border-emerald-400/30 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
-            >
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                ✓ Faculty Escalation
-              </span>
-              <p className="text-xs font-bold text-white mt-1">
-                Stuck on a proof? One tap sends the exact doubt straight to your professor.
-              </p>
-            </motion.div>
+                      <div className="px-1.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+                            {poster.eyebrow}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full bg-gradient-to-r ${poster.accent} text-white text-[9.5px] font-extrabold shrink-0`}
+                          >
+                            {poster.badge}
+                          </span>
+                        </div>
+                        <h3 className="text-base sm:text-lg font-black text-[#14192D] leading-snug">
+                          {poster.title}
+                        </h3>
+                        <p className="text-xs text-[#555B70] leading-relaxed">
+                          {poster.caption}
+                        </p>
+                      </div>
+                    </div>
 
-            {/* Central Scroll-Scrubbed 3D Glass Console */}
+                    {poster.cta && (
+                      <div className="px-1.5 pt-1">
+                        <a
+                          href={poster.cta.href}
+                          className="block w-full text-center py-2.5 rounded-xl bg-amber-100/90 hover:bg-amber-200/80 border border-amber-700/20 text-amber-950 text-xs font-extrabold transition-colors"
+                        >
+                          {poster.cta.label}
+                        </a>
+                      </div>
+                    )}
+                  </article>
+                </Tilt3DCard>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* =================================================================== */}
+      {/* STAGE 3: SCROLL-SCRUBBED 3D CLASSROOM CONSOLE                       */}
+      {/* =================================================================== */}
+      <section ref={stageRef} className="relative z-10 py-14 sm:py-22 px-5 sm:px-6">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-10 space-y-2.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-indigo-700">
+              Spatial Learning Architecture
+            </span>
+            <h2 className="text-2xl sm:text-5xl font-black tracking-tight text-[#14192D]">
+              One calm platform. Tailored to every individual.
+            </h2>
+          </div>
+
+          <div style={{ perspective: 1400 }} className="max-w-4xl mx-auto">
             <motion.div
               style={{
                 rotateX: deviceRotateX,
@@ -508,49 +589,47 @@ export default function LandingPage() {
                 scale: deviceScale,
                 transformStyle: "preserve-3d",
               }}
-              className="w-full rounded-[32px] p-[1.5px] bg-gradient-to-tr from-indigo-500/60 via-sky-400/40 to-emerald-400/50 shadow-[0_40px_120px_rgba(79,70,229,0.35)] will-change-transform"
+              className="rounded-[30px] bg-white/90 backdrop-blur-2xl border border-amber-900/12 shadow-[0_28px_80px_rgba(23,27,46,0.11)] p-5 sm:p-9 space-y-6 will-change-transform"
             >
-              <div className="rounded-[31px] bg-[#0B0F1E] p-6 sm:p-10 space-y-6">
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <div>
-                    <span className="text-[10.5px] font-extrabold uppercase tracking-widest text-sky-400">
-                      Dual-Role Architecture
-                    </span>
-                    <h3 className="text-xl sm:text-2xl font-black text-white mt-0.5">
-                      One Platform. Personalized for Every Individual.
-                    </h3>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-indigo-200">
-                    Llama 3.3 70B + Neon Live Context
+              <div className="flex items-start justify-between flex-wrap gap-3 border-b border-amber-900/10 pb-5">
+                <div>
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-widest text-amber-800">
+                    Dual-Portal Intelligence
                   </span>
+                  <h3 className="text-xl sm:text-2xl font-black text-[#14192D] mt-0.5">
+                    Student Companion + Faculty Co-Pilot
+                  </h3>
+                </div>
+                <span className="px-3 py-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-[11px] font-extrabold text-indigo-800">
+                  Cloud AI + Live Syllabus Sync
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-gradient-to-br from-indigo-50/90 to-white border border-indigo-200/70 p-5 space-y-2">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase">
+                    For Students
+                  </span>
+                  <h4 className="text-base font-extrabold text-[#14192D]">
+                    GuruLens, Mock Lab, GuruTalk &amp; Offline Vault
+                  </h4>
+                  <p className="text-xs text-[#4E556B] leading-relaxed">
+                    Snap handwritten equations, practice timed mock exams, run oral vivas, and
+                    revise saved flashcards even without internet.
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="rounded-2xl bg-gradient-to-br from-indigo-500/15 to-transparent border border-indigo-400/25 p-5 space-y-2">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 text-[10px] font-extrabold uppercase">
-                      Student Companion
-                    </span>
-                    <h4 className="text-base font-extrabold text-white">
-                      Knows your weak spots before test day
-                    </h4>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      Reads your quiz history, pending assignments, and faculty syllabus notes to
-                      build custom study plans and rapid exam cheat cards.
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl bg-gradient-to-br from-rose-500/15 to-transparent border border-rose-400/25 p-5 space-y-2">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-500/25 text-rose-200 text-[10px] font-extrabold uppercase">
-                      Faculty Co-Pilot
-                    </span>
-                    <h4 className="text-base font-extrabold text-white">
-                      Real-time class pulse for every teacher
-                    </h4>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      Monitors open student doubts, ungraded work, and batch scores—drafting clear
-                      solutions and chapter MCQs in seconds.
-                    </p>
-                  </div>
+                <div className="rounded-2xl bg-gradient-to-br from-amber-50/90 to-white border border-amber-200/80 p-5 space-y-2">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-700 text-white text-[10px] font-extrabold uppercase">
+                    For Faculty
+                  </span>
+                  <h4 className="text-base font-extrabold text-[#14192D]">
+                    1-Click Quiz Builder, Notes Studio &amp; Student Radar
+                  </h4>
+                  <p className="text-xs text-[#4E556B] leading-relaxed">
+                    Draft verified MCQs and structured chapter notes in seconds, pre-grade
+                    assignments with AI, and spot at-risk learners early.
+                  </p>
                 </div>
               </div>
             </motion.div>
@@ -558,24 +637,24 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* STAGE 3: INTERACTIVE LIVE SANDBOX (NO SIGN-IN NEEDED TO PREVIEW)      */}
-      {/* ===================================================================== */}
-      <section id="sandbox" className="py-20 sm:py-28 px-4 sm:px-6">
+      {/* =================================================================== */}
+      {/* STAGE 4: INTERACTIVE LIVE SESSION SANDBOX                           */}
+      {/* =================================================================== */}
+      <section className="relative z-10 py-14 sm:py-22 px-5 sm:px-6">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center space-y-3 mb-10">
-            <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-sky-400">
+          <div className="text-center space-y-2.5 mb-8">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-800">
               Interactive Preview • Tap to Try
             </span>
-            <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-              Step inside a GuruCool session.
+            <h2 className="text-2xl sm:text-5xl font-black tracking-tight text-[#14192D]">
+              Step inside a GuruCool study session.
             </h2>
           </div>
 
           <Tilt3DCard>
-            <div className="rounded-[28px] bg-[#0F1426] border border-white/15 shadow-[0_30px_90px_rgba(0,0,0,0.5)] p-5 sm:p-8 space-y-6">
-              {/* Tab Bar */}
-              <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-black/40 border border-white/10">
+            <div className="rounded-[28px] bg-white/92 backdrop-blur-xl border border-amber-900/12 shadow-[0_24px_64px_rgba(23,27,46,0.09)] p-4 sm:p-7 space-y-5">
+              {/* Segmented Tabs */}
+              <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-[#F2ECE0] border border-amber-900/10">
                 {(
                   [
                     { id: "ai", label: "Doubt Desk" },
@@ -589,8 +668,8 @@ export default function LandingPage() {
                     onClick={() => setDeskTab(t.id)}
                     className={`py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
                       deskTab === t.id
-                        ? "bg-indigo-600 text-white shadow-md"
-                        : "text-slate-400 hover:text-white"
+                        ? "bg-[#161D38] text-white shadow-sm"
+                        : "text-[#535A70] hover:text-[#14192D]"
                     }`}
                   >
                     {t.label}
@@ -602,13 +681,12 @@ export default function LandingPage() {
                 {deskTab === "ai" && (
                   <motion.div
                     key="ai"
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.22 }}
-                    className="space-y-5"
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-4"
                   >
-                    {/* Sample Chips */}
                     <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
                       {DOUBT_SAMPLES.map((s) => (
                         <button
@@ -618,10 +696,10 @@ export default function LandingPage() {
                             setSelectedSample(s);
                             setCustomPreview(null);
                           }}
-                          className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                          className={`px-3.5 py-2 rounded-full text-xs font-extrabold whitespace-nowrap border transition-all ${
                             selectedSample.id === s.id && !customPreview
-                              ? "bg-white text-slate-950 border-white"
-                              : "bg-white/[0.05] text-slate-300 border-white/10 hover:border-indigo-400/50"
+                              ? "bg-[#161D38] text-white border-[#161D38]"
+                              : "bg-[#FAF6EE] text-[#474E64] border-amber-900/15 hover:border-indigo-400"
                           }`}
                         >
                           {s.tag}
@@ -629,65 +707,64 @@ export default function LandingPage() {
                       ))}
                     </div>
 
-                    {/* Question Banner */}
-                    <div className="rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-500 p-4 sm:p-5 text-white shadow-lg">
-                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-200">
+                    <div className="rounded-2xl bg-gradient-to-r from-[#1D2552] via-[#2C3473] to-[#3B3380] p-4 sm:p-5 text-white shadow-md">
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
                         {customPreview ? "Your Preview Question" : selectedSample.tag}
                       </span>
-                      <p className="text-base sm:text-lg font-extrabold mt-1">
+                      <p className="text-base sm:text-lg font-extrabold mt-1 leading-snug">
                         {customPreview || selectedSample.question}
                       </p>
                     </div>
 
-                    {/* Answer Steps */}
                     {customPreview ? (
-                      <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 space-y-3">
-                        <p className="text-sm text-slate-200 leading-relaxed">
+                      <div className="rounded-2xl bg-[#FAF6EE] border border-amber-900/10 p-5 space-y-3">
+                        <p className="text-sm text-[#2A3045] leading-relaxed">
                           Inside your classroom, <strong>GuruAI</strong> answers{" "}
-                          <span className="text-indigo-300">&ldquo;{customPreview}&rdquo;</span> in
-                          under 2 seconds using your chapter notes—complete with exam shortcuts and
-                          1-tap escalation to your professor.
+                          <span className="text-indigo-700 font-bold">
+                            &ldquo;{customPreview}&rdquo;
+                          </span>{" "}
+                          in seconds using your chapter notes—complete with exam shortcuts and 1-tap
+                          faculty escalation.
                         </p>
                         <Link
                           href="/login"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold transition-colors"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#161D38] text-white text-xs font-extrabold"
                         >
                           Sign in to ask live →
                         </Link>
                       </div>
                     ) : (
-                      <div className="space-y-3">
+                      <div className="space-y-2.5">
                         {selectedSample.steps.map((step, i) => (
                           <div
                             key={i}
-                            className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.08]"
+                            className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#FAF6EE]/90 border border-amber-900/10"
                           >
-                            <span className="w-6 h-6 rounded-full bg-indigo-500/25 text-indigo-300 text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                            <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                               {i + 1}
                             </span>
-                            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            <p className="text-xs sm:text-sm text-[#2C3247] leading-relaxed">
                               {step}
                             </p>
                           </div>
                         ))}
-                        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/25 text-xs sm:text-sm font-semibold text-amber-200">
+                        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300/60 text-xs sm:text-sm font-bold text-amber-950">
                           ✦ {selectedSample.examTip}
                         </div>
                       </div>
                     )}
 
-                    {/* Try Your Own Input */}
                     <form onSubmit={handlePreviewDoubt} className="flex flex-col sm:flex-row gap-2.5">
                       <input
                         type="text"
                         value={customInput}
                         onChange={(e) => setCustomInput(e.target.value)}
                         placeholder="Type any syllabus doubt to preview..."
-                        className="flex-1 px-4 py-3 rounded-xl bg-black/40 border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+                        className="flex-1 px-4 py-3 rounded-xl bg-[#FAF6EE] border border-amber-900/15 text-sm text-[#14192D] placeholder:text-[#868B9C] focus:outline-none focus:border-indigo-500"
                       />
                       <button
                         type="submit"
-                        className="px-5 py-3 rounded-xl bg-white text-slate-950 font-extrabold text-xs sm:text-sm hover:bg-indigo-50 transition-colors shrink-0"
+                        className="px-5 py-3 rounded-xl bg-[#161D38] hover:bg-[#222C54] text-white font-extrabold text-xs sm:text-sm transition-colors shrink-0"
                       >
                         Preview Answer
                       </button>
@@ -698,33 +775,33 @@ export default function LandingPage() {
                 {deskTab === "live" && (
                   <motion.div
                     key="live"
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
+                    exit={{ opacity: 0, y: -8 }}
                     className="grid grid-cols-1 sm:grid-cols-2 gap-4"
                   >
-                    <div className="rounded-2xl bg-gradient-to-br from-indigo-950 to-slate-900 border border-indigo-400/25 p-5 space-y-3">
-                      <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-extrabold uppercase">
-                        ● Live Jitsi Stream
+                    <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-white border border-indigo-200/80 p-5 space-y-2.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold uppercase">
+                        ● Live Stream
                       </span>
-                      <h3 className="text-lg font-extrabold text-white">
+                      <h3 className="text-base font-extrabold text-[#14192D]">
                         Zero-lag classes on everyday mobile data
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        Adaptive bitrate audio and crisp screen sharing keep lectures smooth even
-                        when Wi-Fi drops. Attendance is logged automatically.
+                      <p className="text-xs sm:text-sm text-[#4E556B] leading-relaxed">
+                        Adaptive audio and crisp screen sharing keep lectures smooth even when Wi-Fi
+                        drops, with automatic attendance tracking.
                       </p>
                     </div>
-                    <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 space-y-3">
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold uppercase">
+                    <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-white border border-amber-200/80 p-5 space-y-2.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">
                         Auto-Organized
                       </span>
-                      <h3 className="text-lg font-extrabold text-white">
+                      <h3 className="text-base font-extrabold text-[#14192D]">
                         Notes, PDFs &amp; quizzes under every chapter
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        Never scroll through 300 chat messages looking for yesterday&apos;s worksheet.
-                        Every file lives neatly inside its subject module.
+                      <p className="text-xs sm:text-sm text-[#4E556B] leading-relaxed">
+                        Never scroll through hundreds of chat messages searching for a worksheet—every
+                        file stays organized inside its subject module.
                       </p>
                     </div>
                   </motion.div>
@@ -733,29 +810,29 @@ export default function LandingPage() {
                 {deskTab === "compare" && (
                   <motion.div
                     key="compare"
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
+                    exit={{ opacity: 0, y: -8 }}
                     className="grid grid-cols-1 sm:grid-cols-2 gap-4"
                   >
-                    <div className="rounded-2xl bg-rose-500/10 border border-rose-400/20 p-5 space-y-2.5">
-                      <h3 className="text-sm font-extrabold text-rose-300 uppercase tracking-wider">
+                    <div className="rounded-2xl bg-rose-50/70 border border-rose-200/80 p-5 space-y-2">
+                      <h3 className="text-xs font-extrabold text-rose-800 uppercase tracking-wider">
                         The Old Way (WhatsApp + 5 Apps)
                       </h3>
-                      <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
+                      <ul className="space-y-2 text-xs sm:text-sm text-[#4A5065]">
                         <li>✕ Notes buried under forwarded messages</li>
-                        <li>✕ Doubts unanswered until next week&apos;s class</li>
+                        <li>✕ Doubts stuck waiting until next week&apos;s class</li>
                         <li>✕ Teachers&apos; personal numbers flooded at midnight</li>
                       </ul>
                     </div>
-                    <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/25 p-5 space-y-2.5">
-                      <h3 className="text-sm font-extrabold text-emerald-300 uppercase tracking-wider">
+                    <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-5 space-y-2">
+                      <h3 className="text-xs font-extrabold text-emerald-800 uppercase tracking-wider">
                         The GuruCool Way
                       </h3>
-                      <ul className="space-y-2 text-xs sm:text-sm text-slate-200">
+                      <ul className="space-y-2 text-xs sm:text-sm text-[#263042] font-medium">
                         <li>✓ Clean subject rooms, live classes &amp; PDFs in one app</li>
                         <li>✓ Instant 24/7 GuruAI + verified faculty escalation</li>
-                        <li>✓ Clear progress insights for every student &amp; teacher</li>
+                        <li>✓ Clear progress insights for students &amp; teachers</li>
                       </ul>
                     </div>
                   </motion.div>
@@ -766,24 +843,23 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* STAGE 4: 3D STUDENT / TEACHER ROLE FLIP DECK                          */}
-      {/* ===================================================================== */}
-      <section id="roles" className="py-20 sm:py-28 px-4 sm:px-6 relative">
-        <div className="max-w-6xl mx-auto space-y-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="max-w-2xl space-y-3">
-              <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-indigo-400">
+      {/* =================================================================== */}
+      {/* STAGE 5: STUDENT / TEACHER ROLE DECK                                */}
+      {/* =================================================================== */}
+      <section className="relative z-10 py-14 sm:py-22 px-5 sm:px-6">
+        <div className="max-w-6xl mx-auto space-y-9">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+            <div className="max-w-2xl space-y-2.5">
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-indigo-700">
                 {activeRoleData.eyebrow}
               </span>
-              <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+              <h2 className="text-2xl sm:text-5xl font-black tracking-tight text-[#14192D]">
                 {activeRoleData.title}
               </h2>
-              <p className="text-sm sm:text-base text-slate-400">{activeRoleData.subtitle}</p>
+              <p className="text-xs sm:text-base text-[#52586D]">{activeRoleData.subtitle}</p>
             </div>
 
-            {/* Role Toggle Switch */}
-            <div className="inline-flex p-1.5 rounded-2xl bg-white/[0.06] border border-white/10 self-start">
+            <div className="inline-flex p-1.5 rounded-2xl bg-[#EFE8DA] border border-amber-900/10 self-start">
               {(
                 [
                   { id: "student", label: "I'm a Student" },
@@ -796,8 +872,8 @@ export default function LandingPage() {
                   onClick={() => setRoleView(r.id)}
                   className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
                     roleView === r.id
-                      ? "bg-white text-slate-950 shadow-md"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-[#161D38] text-white shadow-sm"
+                      : "text-[#545B70] hover:text-[#14192D]"
                   }`}
                 >
                   {r.label}
@@ -809,28 +885,28 @@ export default function LandingPage() {
           <AnimatePresence mode="wait">
             <motion.div
               key={roleView}
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -14 }}
-              transition={{ duration: 0.3, ease: EASE }}
-              className="grid grid-cols-1 md:grid-cols-3 gap-5"
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.28, ease: EASE }}
+              className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5"
             >
               {activeRoleData.cards.map((card) => (
                 <Tilt3DCard key={card.num}>
-                  <div className="h-full rounded-3xl bg-[#0E1325] border border-white/10 hover:border-indigo-400/40 p-6 sm:p-7 flex flex-col justify-between gap-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)] transition-colors">
-                    <div className="space-y-4">
+                  <div className="h-full rounded-3xl bg-white/90 backdrop-blur-xl border border-amber-900/12 p-6 flex flex-col justify-between gap-5 shadow-[0_14px_38px_rgba(23,27,46,0.06)]">
+                    <div className="space-y-3.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-black text-slate-500">{card.num}</span>
+                        <span className="text-xs font-black text-amber-800/60">{card.num}</span>
                         <span
                           className={`px-3 py-1 rounded-full bg-gradient-to-r ${card.accent} text-white text-[10px] font-extrabold uppercase tracking-wider`}
                         >
                           {card.pill}
                         </span>
                       </div>
-                      <h3 className="text-xl font-extrabold text-white leading-snug">
+                      <h3 className="text-lg sm:text-xl font-extrabold text-[#14192D] leading-snug">
                         {card.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#52586D] leading-relaxed">
                         {card.copy}
                       </p>
                     </div>
@@ -843,25 +919,25 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* STAGE 5: SCROLL-DRIVEN DAILY STUDY RHYTHM TIMELINE                    */}
-      {/* ===================================================================== */}
-      <section id="rhythm" ref={rhythmRef} className="py-20 sm:py-28 px-4 sm:px-6">
+      {/* =================================================================== */}
+      {/* STAGE 6: DAILY CONSISTENCY TIMELINE                                 */}
+      {/* =================================================================== */}
+      <section ref={rhythmRef} className="relative z-10 py-14 sm:py-20 px-5 sm:px-6">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center space-y-3 mb-14">
-            <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-400">
-              Built for Daily Consistency
+          <div className="text-center space-y-2.5 mb-12">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">
+              Built for Daily Life
             </span>
-            <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+            <h2 className="text-2xl sm:text-5xl font-black tracking-tight text-[#14192D]">
               Three quiet habits that transform exam results.
             </h2>
           </div>
 
-          <div className="relative pl-8 sm:pl-12 space-y-8">
-            <div className="absolute left-3 sm:left-4 top-2 bottom-2 w-[2px] bg-white/10 rounded-full" />
+          <div className="relative pl-8 sm:pl-12 space-y-6">
+            <div className="absolute left-3 sm:left-4 top-2 bottom-2 w-[2px] bg-amber-900/15 rounded-full" />
             <motion.div
               style={{ scaleY: rhythmLineScale }}
-              className="absolute left-3 sm:left-4 top-2 bottom-2 w-[2px] origin-top bg-gradient-to-b from-indigo-500 via-sky-400 to-emerald-400 rounded-full"
+              className="absolute left-3 sm:left-4 top-2 bottom-2 w-[2px] origin-top bg-gradient-to-b from-amber-600 via-indigo-600 to-emerald-600 rounded-full"
             />
 
             {[
@@ -873,30 +949,30 @@ export default function LandingPage() {
               {
                 phase: "Evening Revision",
                 title: "Clear every doubt in seconds with GuruAI",
-                copy: "Ask concepts, grab exam cheat cards, or escalate tricky proofs directly to your professor without losing flow.",
+                copy: "Scan notebook problems with GuruLens, practice mock tests, or escalate tricky concepts directly to your teacher.",
               },
               {
                 phase: "Before Tests",
                 title: "Walk in calm, knowing where you stand",
-                copy: "Short chapter quizzes show your strongest areas and pinpoint exactly what deserves 20 minutes of focus tonight.",
+                copy: "Short chapter check-ins quietly show what is mastered and which two topics deserve 20 minutes of focus tonight.",
               },
             ].map((item, idx) => (
               <motion.div
                 key={item.phase}
-                initial={{ opacity: 0, x: 24 }}
+                initial={{ opacity: 0, x: 18 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, amount: 0.35 }}
-                transition={{ duration: 0.5, delay: idx * 0.08, ease: EASE }}
-                className="relative rounded-3xl bg-[#0E1325] border border-white/10 p-6 sm:p-7"
+                transition={{ duration: 0.45, delay: idx * 0.07, ease: EASE }}
+                className="relative rounded-3xl bg-white/90 backdrop-blur-xl border border-amber-900/12 p-5 sm:p-6 shadow-[0_10px_30px_rgba(23,27,46,0.05)]"
               >
-                <span className="absolute -left-[30px] sm:-left-[42px] top-7 w-4 h-4 rounded-full bg-indigo-500 ring-4 ring-[#070912]" />
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-400">
+                <span className="absolute -left-[29px] sm:-left-[41px] top-6 w-4 h-4 rounded-full bg-indigo-600 ring-4 ring-[#FAF5EB]" />
+                <span className="text-[10.5px] font-extrabold uppercase tracking-widest text-amber-800">
                   {item.phase}
                 </span>
-                <h3 className="text-lg sm:text-xl font-extrabold text-white mt-1">
+                <h3 className="text-base sm:text-xl font-extrabold text-[#14192D] mt-1">
                   {item.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mt-2">
+                <p className="text-xs sm:text-sm text-[#52586D] leading-relaxed mt-1.5">
                   {item.copy}
                 </p>
               </motion.div>
@@ -905,75 +981,111 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* STAGE 6: EXECUTIVE 3D CLOSING PORTAL + CLEAN UNOBSTRUCTED FOOTER      */}
-      {/* ===================================================================== */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6">
+      {/* =================================================================== */}
+      {/* STAGE 7: ROYAL INDIGO & BURNISHED GOLD CLOSING PORTAL               */}
+      {/* =================================================================== */}
+      <section className="relative z-10 py-12 sm:py-20 px-5 sm:px-6">
         <div className="max-w-4xl mx-auto">
-          <Tilt3DCard>
-            <div className="relative rounded-[32px] p-[1.5px] bg-gradient-to-br from-indigo-400/60 via-sky-400/30 to-emerald-400/40 overflow-hidden shadow-[0_30px_100px_rgba(79,70,229,0.35)]">
-              <div className="relative rounded-[31px] bg-[#0B1022] p-8 sm:p-12 text-center space-y-6 overflow-hidden">
-                <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full bg-indigo-500/25 blur-3xl" />
+          <div className="relative rounded-[32px] bg-gradient-to-br from-[#1B224B] via-[#252D63] to-[#1D234A] text-white p-7 sm:p-12 text-center space-y-5 overflow-hidden shadow-[0_28px_70px_rgba(27,34,75,0.28)] border border-amber-300/25">
+            <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full bg-amber-400/20 blur-3xl" />
 
-                <div className="relative z-10 inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/[0.06] border border-white/10">
-                  <img src="/gurucool-logo.svg" alt="GuruCool" className="w-5 h-5 rounded-md" />
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
-                    House of GnOvATech • Made in India
-                  </span>
-                </div>
-
-                <h2 className="relative z-10 text-3xl sm:text-5xl font-black tracking-tight text-white">
-                  Ready whenever you are.
-                </h2>
-                <p className="relative z-10 text-sm sm:text-base text-slate-300 max-w-xl mx-auto leading-relaxed">
-                  Your subjects, chapter notes, GuruAI tutor, and teachers are waiting inside. Step
-                  in smoothly with your student or faculty account.
-                </p>
-
-                <div className="relative z-10 flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                  <Link
-                    href="/login"
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-white text-slate-950 font-extrabold text-sm shadow-lg hover:bg-indigo-50 transition-colors"
-                  >
-                    Continue to Log In →
-                  </Link>
-                  <Link
-                    href="/contact-support"
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white font-bold text-sm transition-colors"
-                  >
-                    Need help with access?
-                  </Link>
-                </div>
-              </div>
+            <div className="relative z-10 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-amber-200/25">
+              <img src="/gurucool-logo.svg" alt="GuruCool" className="w-5 h-5 rounded-md" />
+              <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-200">
+                House of GnOvATech • Made in India
+              </span>
             </div>
-          </Tilt3DCard>
+
+            <h2 className="relative z-10 text-3xl sm:text-5xl font-black tracking-tight">
+              Ready whenever you are.
+            </h2>
+            <p className="relative z-10 text-xs sm:text-base text-indigo-100/90 max-w-xl mx-auto leading-relaxed">
+              Your subjects, notes, GuruAI tutor, and teachers are waiting inside. Step in smoothly
+              with your student or faculty account.
+            </p>
+
+            <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2 max-w-md sm:max-w-none mx-auto">
+              <Link
+                href="/login"
+                className="px-8 py-3.5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-[#14192D] font-black text-sm shadow-lg transition-colors"
+              >
+                Continue to Log In →
+              </Link>
+              <Link
+                href="/contact-support"
+                className="px-8 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm transition-colors"
+              >
+                Need help with access?
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
-      <footer className="border-t border-white/10 py-10 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <footer className="relative z-10 border-t border-amber-900/10 py-9 px-5 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#596075]">
           <div className="flex items-center gap-2.5">
             <img src="/gurucool-logo.svg" alt="GuruCool" className="w-6 h-6 rounded-lg" />
-            <span className="font-bold text-slate-200">
+            <span className="font-extrabold text-[#171B2E]">
               GuruCool by GnOvATech • Bachhon Ki Nayi Udaan
             </span>
           </div>
-          <div className="flex items-center gap-5 flex-wrap justify-center font-semibold">
-            <Link href="/login" className="hover:text-white transition-colors">
+          <div className="flex items-center gap-5 flex-wrap justify-center font-bold">
+            <Link href="/login" className="hover:text-[#14192D] transition-colors">
               Log In
             </Link>
-            <Link href="/privacy-policy" className="hover:text-white transition-colors">
+            <Link href="/privacy-policy" className="hover:text-[#14192D] transition-colors">
               Privacy Policy
             </Link>
-            <Link href="/terms-of-service" className="hover:text-white transition-colors">
+            <Link href="/terms-of-service" className="hover:text-[#14192D] transition-colors">
               Terms of Service
             </Link>
-            <Link href="/contact-support" className="hover:text-white transition-colors">
+            <Link href="/contact-support" className="hover:text-[#14192D] transition-colors">
               Help &amp; Support
             </Link>
           </div>
         </div>
       </footer>
+
+      {/* FULL-SCREEN POSTER LIGHTBOX MODAL */}
+      <AnimatePresence>
+        {lightboxPoster && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLightboxPoster(null)}
+            className="fixed inset-0 z-[9990] bg-[#14192D]/85 backdrop-blur-md p-4 flex items-center justify-center"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-lg w-full max-h-[90dvh] flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2 text-white px-1">
+                <span className="text-xs font-extrabold truncate">{lightboxPoster.title}</span>
+                <button
+                  type="button"
+                  onClick={() => setLightboxPoster(null)}
+                  className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-extrabold"
+                >
+                  Close ✕
+                </button>
+              </div>
+              <div className="overflow-y-auto rounded-2xl bg-[#FAF5EB] p-1.5 shadow-2xl">
+                <img
+                  src={lightboxPoster.src}
+                  alt={lightboxPoster.title}
+                  className="w-full h-auto rounded-xl block"
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
