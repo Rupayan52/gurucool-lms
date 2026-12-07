@@ -238,6 +238,48 @@ export default function StudentStudyHomePage() {
           </motion.div>
         </div>
 
+                {/* AI SUPER-TOOLS SUITE SHOWCASE */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                GuruCool AI Super-Tools
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Visual solver, mock exams, voice viva, roadmaps &amp; offline vault
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {[
+              { href: "/dashboard/lens", tag: "Vision AI", title: "GuruLens", sub: "Snap & solve photos", grad: "from-cyan-500 to-indigo-600" },
+              { href: "/dashboard/mock-lab", tag: "Popular", title: "Mock Test Lab", sub: "Timed exams & mistakes", grad: "from-emerald-500 to-teal-600" },
+              { href: "/dashboard/talk", tag: "Voice + Viva", title: "GuruTalk", sub: "Speak doubts & oral viva", grad: "from-violet-500 to-fuchsia-600" },
+              { href: "/dashboard/roadmap", tag: "Planner", title: "Disha Roadmap", sub: "7-day exam sprint", grad: "from-amber-500 to-orange-600" },
+              { href: "/dashboard/focus", tag: "Saarthi", title: "Focus Studio", sub: "Pomodoro + ambient audio", grad: "from-indigo-500 to-blue-600" },
+              { href: "/dashboard/vault", tag: "Offline Ready", title: "Formula Vault", sub: "3D flashcards & sheets", grad: "from-rose-500 to-pink-600" },
+            ].map((tool) => (
+              <Link
+                key={tool.href}
+                href={tool.href}
+                className="group rounded-2xl bg-white dark:bg-[#161925] border border-slate-200/90 dark:border-white/10 hover:border-indigo-400 p-4 shadow-xs transition-all flex flex-col justify-between gap-3"
+              >
+                <span className={`self-start px-2.5 py-0.5 rounded-full bg-gradient-to-r ${tool.grad} text-white text-[9.5px] font-extrabold uppercase tracking-wider`}>
+                  {tool.tag}
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 transition-colors">
+                    {tool.title} →
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {tool.sub}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         {/* CONTINUE STUDYING CAROUSEL */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">

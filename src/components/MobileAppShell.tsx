@@ -397,6 +397,79 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       ),
     },
     {
+      label: "GuruLens Photo Solver",
+      href: "/dashboard/lens",
+      badge: { text: "New", tone: "indigo" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      ),
+    },
+    {
+      label: "AI Mock Test Lab",
+      href: "/dashboard/mock-lab",
+      badge: { text: "Popular", tone: "emerald" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="5" y="3.5" width="14" height="17" rx="2.5" />
+          <path strokeLinecap="round" d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5" />
+        </svg>
+      ),
+    },
+    {
+      label: "GuruTalk Voice & Viva",
+      href: "/dashboard/talk",
+      badge: { text: "New", tone: "amber" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path strokeLinecap="round" d="M5 11a7 7 0 0014 0M12 18v3" />
+        </svg>
+      ),
+    },
+    {
+      label: "Disha Exam Roadmap",
+      href: "/dashboard/roadmap",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <circle cx="12" cy="12" r="9" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 8.5l-2.2 5.2-5.2 2.2 2.2-5.2 5.2-2.2z" />
+        </svg>
+      ),
+    },
+    {
+      label: "Focus Studio (Saarthi)",
+      href: "/dashboard/focus",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <circle cx="12" cy="13" r="8" />
+          <path strokeLinecap="round" d="M12 9v4l2.5 2.5M9 2h6" />
+        </svg>
+      ),
+    },
+    {
+      label: "Formula Vault & Cards",
+      href: "/dashboard/vault",
+      badge: { text: "New", tone: "amber" },
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path strokeLinecap="round" d="M8 9h8M8 13h5M8 17h6" />
+        </svg>
+      ),
+    },
+    {
+      label: "Offline Revision Vault",
+      href: "/dashboard/offline",
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16" />
+        </svg>
+      ),
+    },
+    {
       label: "Live Classes",
       href: "/dashboard/player",
       badge: { text: "Live", tone: "emerald" },
@@ -417,17 +490,6 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       ),
     },
     {
-      label: "Test Series & Quizzes",
-      href: "/dashboard/assessments",
-      badge: { text: "Popular", tone: "emerald" },
-      icon: (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-          <rect x="5" y="3.5" width="14" height="17" rx="2.5" />
-          <path strokeLinecap="round" d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5" />
-        </svg>
-      ),
-    },
-    {
       label: "Doubt Desk",
       href: "/dashboard/doubts",
       badge: { text: "AI + Faculty", tone: "amber" },
@@ -440,7 +502,6 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     {
       label: "All Batches & Catalog",
       href: "/dashboard/catalog",
-      badge: { text: "New", tone: "amber" },
       icon: (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
@@ -466,16 +527,6 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
           <path strokeLinecap="round" d="M3 10h18M7 14.5h4" />
-        </svg>
-      ),
-    },
-    {
-      label: "Help & Support",
-      href: "/dashboard/support",
-      icon: (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-          <circle cx="12" cy="12" r="9" />
-          <path strokeLinecap="round" d="M9.5 9.5a2.5 2.5 0 015 .8c0 1.4-2.5 1.9-2.5 3.2M12 17h.01" />
         </svg>
       ),
     },
