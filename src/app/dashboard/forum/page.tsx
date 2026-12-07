@@ -746,7 +746,7 @@ export default function StudentCourseHubs() {
                 )}
 
                 <div className="flex items-center gap-2 p-1.5 pl-2.5 rounded-2xl bg-slate-100/90 dark:bg-black/30 border border-slate-200/80 dark:border-white/10 focus-within:border-indigo-500 transition-colors">
-                  <label className="relative w-9 h-9 rounded-xl hover:bg-white dark:hover:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer shrink-0">
+                  <div className="relative overflow-hidden w-9 h-9 rounded-xl hover:bg-white dark:hover:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-300 shrink-0">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         strokeLinecap="round"
@@ -761,9 +761,10 @@ export default function StudentCourseHubs() {
                         if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
                         e.target.value = "";
                       }}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      onClick={(e) => { e.currentTarget.value = ""; }}
+                      className="absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer"
                     />
-                  </label>
+                  </div>
 
                   <input
                     type="text"

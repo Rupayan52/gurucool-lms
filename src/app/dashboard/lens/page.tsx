@@ -17,39 +17,63 @@ interface LensSolution {
   commonTrap: string;
 }
 
-async function compressImageFile(file: File): Promise<string> {
+function readAsDataUrlFallback(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 1280;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            const ratio = Math.min(maxDim / width, maxDim / height);
-            width = Math.round(width * ratio);
-            height = Math.round(height * ratio);
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return resolve(dataUrl);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", 0.84));
-        } catch {
-          resolve(dataUrl);
-        }
-      };
-      img.onerror = () => (dataUrl.startsWith("data:image/") ? resolve(dataUrl) : reject(new Error("Unreadable image")));
-      img.src = dataUrl;
+      const result = String(reader.result || "");
+      if (result.startsWith("data:image/")) resolve(result);
+      else reject(new Error("Unreadable image file"));
     };
     reader.onerror = () => reject(new Error("Failed to read file"));
     reader.readAsDataURL(file);
+  });
+}
+
+async function compressImageFile(file: File): Promise<string> {
+  if (typeof window === "undefined" || !window.URL?.createObjectURL) {
+    return readAsDataUrlFallback(file);
+  }
+
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const maxDim = 1280;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        URL.revokeObjectURL(objectUrl);
+
+        if (!ctx) {
+          readAsDataUrlFallback(file).then(resolve).catch(reject);
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        readAsDataUrlFallback(file).then(resolve).catch(reject);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      readAsDataUrlFallback(file).then(resolve).catch(reject);
+    };
+
+    img.src = objectUrl;
   });
 }
 
@@ -60,6 +84,7 @@ export default function GuruLensPage() {
   const [mode, setMode] = useState<LensMode>("SOLVE");
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [hint, setHint] = useState("");
@@ -90,7 +115,7 @@ export default function GuruLensPage() {
     setSavedOffline(false);
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setError("Live camera preview isn't available in this browser—tap 'Camera App' or 'Upload from Gallery' below.");
+      setError("Live camera preview isn't available here—use 'Camera App' or 'Upload from Gallery' below.");
       return;
     }
 
@@ -160,13 +185,16 @@ export default function GuruLensPage() {
     setError(null);
     setSolution(null);
     setSavedOffline(false);
+    setProcessingPhoto(true);
     try {
       const compressed = await compressImageFile(file);
       setPreviewUrl(compressed);
     } catch {
       setError("Could not read that photo. Please pick a JPG, PNG, or WebP image.");
+    } finally {
+      setProcessingPhoto(false);
+      e.target.value = "";
     }
-    e.target.value = "";
   };
 
   const runScan = async () => {
@@ -222,7 +250,7 @@ export default function GuruLensPage() {
   };
 
   return (
-    <div className="min-h-full p-4 sm:p-6 lg:p-10 max-w-4xl mx-auto pb-28 space-y-6">
+    <div className="min-h-full p-4 sm:p-6 lg:p-10 max-w-4xl mx-auto pb-28 space-y-5">
       {/* Executive Optical Banner */}
       <section className="relative rounded-3xl bg-slate-950 text-white p-5 sm:p-7 overflow-hidden border border-indigo-400/25 shadow-[0_20px_50px_rgba(15,23,42,0.28)]">
         <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-indigo-500/30 blur-3xl" />
@@ -233,7 +261,7 @@ export default function GuruLensPage() {
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
             GuruLens Vision AI
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+          <h1 className="text-xl sm:text-3xl font-black tracking-tight">
             Snap any equation, diagram, or handwritten attempt.
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -243,7 +271,7 @@ export default function GuruLensPage() {
         </div>
 
         {/* Mode Selector Pills */}
-        <div className="relative z-10 mt-5 grid grid-cols-3 gap-2">
+        <div className="relative z-10 mt-4 grid grid-cols-3 gap-2">
           {(
             [
               { id: "SOLVE", title: "Solve Problem", sub: "Step-by-step" },
@@ -286,7 +314,6 @@ export default function GuruLensPage() {
                 muted
                 className="w-full h-full object-cover"
               />
-              {/* Optical Corner Guides */}
               <div className="pointer-events-none absolute inset-6 border-2 border-cyan-400/60 rounded-2xl" />
             </div>
             <div className="flex items-center gap-2.5">
@@ -323,7 +350,7 @@ export default function GuruLensPage() {
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Capture or Upload Question Photo
+                {processingPhoto ? "Preparing Your Photo..." : "Capture or Upload Question Photo"}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Works with handwritten notes, NCERT/JEE pages, chemical structures &amp; diagrams
@@ -334,35 +361,43 @@ export default function GuruLensPage() {
               {/* 1. In-App Live Camera (WebRTC) */}
               <button
                 type="button"
-                disabled={cameraStarting}
+                disabled={cameraStarting || processingPhoto}
                 onClick={() => startLiveCamera("environment")}
                 className="px-5 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-md transition-colors disabled:opacity-60"
               >
                 {cameraStarting ? "Starting Camera..." : "Open Live Camera"}
               </button>
 
-              {/* 2. Native Camera Picker (Direct <label> + full-bleed transparent <input>) */}
-              <label className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-slate-900 dark:bg-white/15 text-white text-xs font-extrabold shadow-sm cursor-pointer">
-                <span>Camera App</span>
+              {/* 2. Native Camera Picker (Plain <div> wrapper -> zero <label> double-trigger) */}
+              <div className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-slate-900 dark:bg-white/15 text-white text-xs font-extrabold shadow-sm select-none">
+                <span className="pointer-events-none">Camera App</span>
                 <input
                   type="file"
                   accept="image/*"
                   capture="environment"
+                  aria-label="Open Camera App"
+                  onClick={(e) => {
+                    e.currentTarget.value = "";
+                  }}
                   onChange={handleFilePick}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  className="absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer"
                 />
-              </label>
+              </div>
 
-              {/* 3. Gallery Picker (Direct <label> + full-bleed transparent <input>) */}
-              <label className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-extrabold cursor-pointer">
-                <span>Upload from Gallery</span>
+              {/* 3. Gallery Picker (Plain <div> wrapper -> zero <label> double-trigger) */}
+              <div className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-extrabold select-none">
+                <span className="pointer-events-none">Upload from Gallery</span>
                 <input
                   type="file"
                   accept="image/*"
+                  aria-label="Upload from Gallery"
+                  onClick={(e) => {
+                    e.currentTarget.value = "";
+                  }}
                   onChange={handleFilePick}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  className="absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer"
                 />
-              </label>
+              </div>
             </div>
           </div>
         ) : (
