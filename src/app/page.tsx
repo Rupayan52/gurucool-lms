@@ -78,7 +78,7 @@ const HERITAGE_POSTERS: HeritagePoster[] = [
     title: "GuruCool Charitable Class",
     caption:
       "Free & subsidized classes in loving memory of Late Sova Rani Chatterjee & Late Nil Ratan Banerjee—with up to 50%–75% scholarships for deserving students.",
-    src: "/posters/charitable-class.jpg",
+    src: "/posters/charitable-class.jpeg",
     badge: "No Child Left Behind",
     accent: "from-amber-600 to-orange-600",
     cta: { label: "Call / WhatsApp +91 98364 83772", href: "tel:+919836483772" },
@@ -89,7 +89,7 @@ const HERITAGE_POSTERS: HeritagePoster[] = [
     title: "House of GnOvATech",
     caption:
       "Uniting Research, Innovation, Entrepreneurship, Marketing, and Scaling across our sister ventures: Innovative Solutions, GuruCool, and Tok Jhal Misti Productions.",
-    src: "/posters/house-of-gnovatech.jpg",
+    src: "/posters/house_of_gnovatech.jpeg",
     badge: "Swopno Theke Bastob",
     accent: "from-indigo-700 to-violet-700",
   },
@@ -99,7 +99,7 @@ const HERITAGE_POSTERS: HeritagePoster[] = [
     title: "Tok Jhal Misti Productions",
     caption:
       "Rooted in Bengal's spirit of art, cinema, and community impact—building dreams forward by standing beside people, never leaving anyone behind.",
-    src: "/posters/tok-jhal-misti.jpg",
+    src: "/posters/tok-jhal-misti.jpeg",
     badge: "Made in India",
     accent: "from-rose-700 to-amber-600",
   },
