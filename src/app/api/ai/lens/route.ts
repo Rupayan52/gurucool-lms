@@ -1,7 +1,7 @@
-import { getStudyGoalConfig } from "@/lib/study-goals";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, validateUpload } from "@/lib/auth-guard";
+import { getStudyGoalConfig } from "@/lib/study-goals";
 import {
   callCloudAiVision,
   enforceAiRateLimit,
@@ -12,6 +12,7 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 interface LensSolution {
+  mode: "SOLVE" | "EXPLAIN_DIAGRAM" | "CHECK_WORK";
   detectedSubject: string;
   detectedTopic: string;
   transcribedQuestion: string;
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please sign in to use GuruLens." }, { status: 401 });
     }
 
-    const allowed = await enforceAiRateLimit(`lens:${session.userId}`, 12, 60000);
+    const allowed = await enforceAiRateLimit(`lens:${session.userId}`, 15, 60000);
     if (!allowed) {
       return NextResponse.json(
         { error: "Too many scans in a minute. Please wait a few seconds." },
@@ -44,7 +45,10 @@ export async function POST(req: Request) {
     };
 
     if (!imageDataUrl || typeof imageDataUrl !== "string") {
-      return NextResponse.json({ error: "Please capture or upload a clear photo first." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Please capture or upload a clear photo first." },
+        { status: 400 }
+      );
     }
 
     const uploadCheck = validateUpload(imageDataUrl, null, 4 * 1024 * 1024);
@@ -52,50 +56,57 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: uploadCheck.error }, { status: 400 });
     }
 
-    const modeDirective =
-      mode === "CHECK_WORK"
-        ? "Carefully inspect the student's handwritten attempt in the image. Identify where it is right or where the exact first mistake occurred, then show the corrected solution."
-        : mode === "EXPLAIN_DIAGRAM"
-        ? "Explain every labeled part, mechanism, or relationship shown in this diagram or page in crystal-clear exam-ready language."
-        : "Read the problem or equation in the image accurately and solve it step-by-step from start to finish.";
+    const safeMode: "SOLVE" | "EXPLAIN_DIAGRAM" | "CHECK_WORK" =
+      mode === "CHECK_WORK" || mode === "EXPLAIN_DIAGRAM" ? mode : "SOLVE";
 
-    const stuProf = await prisma.studentProfile.findUnique({ where: { userId: session.userId }, select: { targetExam: true } }).catch(() => null);
+    const stuProf = await prisma.studentProfile
+      .findUnique({ where: { userId: session.userId }, select: { targetExam: true } })
+      .catch(() => null);
     const goalCfg = getStudyGoalConfig(stuProf?.targetExam);
+
+    const modeDirective =
+      safeMode === "CHECK_WORK"
+        ? "MODE = CHECK MY WORK: Inspect the student's work, notes, code, or attempt visible in the image. State what is correct, pinpoint the exact first error or gap (if any), and show the corrected steps cleanly. Never leave steps empty even if no handwritten math is present—audit whatever content is shown."
+        : safeMode === "EXPLAIN_DIAGRAM"
+        ? "MODE = DIAGRAM / VISUAL BREAKDOWN: Break down every visible diagram, table, UI, flow, circuit, or labeled component in the image. Explain how the parts connect and what exam/practical questions can be asked from it."
+        : "MODE = SOLVE PROBLEM: Transcribe the question or problem seen in the image accurately and solve it step-by-step from first principles to the verified final answer.";
+
     const systemPrompt = [
       goalCfg.aiDirective,
-      "You are GuruLens, GuruCool's elite visual academic solver for Indian Boards, JEE, NEET, Biology, B.Tech, and GATE students.",
+      "You are GuruLens, GuruCool's ultra-fast visual academic solver.",
       modeDirective,
-      "Return ONLY valid JSON matching this exact shape (no markdown fences, no commentary):",
+      "Keep each step crisp (1–2 sentences) so the response returns fast. Return ONLY valid JSON with no markdown code fences:",
       "{",
-      '  "detectedSubject": "Physics | Chemistry | Mathematics | Biology | Engineering | General",',
+      '  "detectedSubject": "Physics | Chemistry | Mathematics | Biology | Engineering | Computer Science | General",',
       '  "detectedTopic": "Specific chapter or topic name",',
-      '  "transcribedQuestion": "Clean transcription of the question or diagram seen in the image",',
-      '  "coreConcept": "1-2 clear sentences explaining the underlying principle",',
-      '  "steps": ["Step 1 ...", "Step 2 ...", "Step 3 ..."],',
-      '  "finalAnswer": "Crisp final numerical/conceptual answer",',
-      '  "examShortcut": "1-line rapid shortcut or memory trick for exams",',
-      '  "commonTrap": "1 common mistake students make on this exact type of problem"',
+      '  "transcribedQuestion": "What is visible in the image in 1-2 crisp lines",',
+      '  "coreConcept": "1-2 clear sentences explaining the core principle or overall verdict",',
+      '  "steps": ["Point 1 ...", "Point 2 ...", "Point 3 ..."],',
+      '  "finalAnswer": "Crisp final answer, verdict, or key takeaway",',
+      '  "examShortcut": "1-line rapid shortcut or memory trick",',
+      '  "commonTrap": "1 common mistake students make here"',
       "}",
     ].join("\n");
 
     const userPrompt = hint.trim()
-      ? `Analyze this academic image and follow the student's specific request: "${hint.trim()}". Output strict JSON.`
-      : "Analyze this academic image carefully and return the structured JSON solution.";
+      ? `Analyze this image in ${safeMode} mode with student note: "${hint.trim()}". Output strict JSON only.`
+      : `Analyze this image in ${safeMode} mode and output strict JSON only.`;
 
     const { content, model } = await callCloudAiVision({
       system: systemPrompt,
       prompt: userPrompt,
       imageDataUrl,
-      maxTokens: 1200,
+      maxTokens: 760,
     });
 
-    const parsed = extractJsonFromModel<LensSolution>(content);
+    const parsed = extractJsonFromModel<Omit<LensSolution, "mode">>(content);
 
     const solution: LensSolution = parsed?.steps?.length
       ? {
+          mode: safeMode,
           detectedSubject: parsed.detectedSubject || "Academics",
-          detectedTopic: parsed.detectedTopic || "Visual Doubt",
-          transcribedQuestion: parsed.transcribedQuestion || "Scanned question from photo",
+          detectedTopic: parsed.detectedTopic || "Visual Analysis",
+          transcribedQuestion: parsed.transcribedQuestion || "Scanned content from photo",
           coreConcept: parsed.coreConcept || "",
           steps: parsed.steps.map(String),
           finalAnswer: parsed.finalAnswer || "",
@@ -103,18 +114,24 @@ export async function POST(req: Request) {
           commonTrap: parsed.commonTrap || "",
         }
       : {
+          mode: safeMode,
           detectedSubject: "Academics",
-          detectedTopic: "Scanned Problem",
-          transcribedQuestion: hint.trim() || "Visual question analyzed by GuruLens",
-          coreConcept: "Here is the complete visual breakdown from your scan.",
+          detectedTopic:
+            safeMode === "CHECK_WORK"
+              ? "Work Audit"
+              : safeMode === "EXPLAIN_DIAGRAM"
+              ? "Visual Breakdown"
+              : "Scanned Problem",
+          transcribedQuestion: hint.trim() || "Visual content analyzed by GuruLens",
+          coreConcept: "Here is the structured visual analysis of your photo.",
           steps: content
             .split("\n")
-            .map((l) => l.trim())
+            .map((l) => l.replace(/^[-*•\d.)\s]+/, "").trim())
             .filter(Boolean)
-            .slice(0, 8),
-          finalAnswer: "Review the steps above.",
-          examShortcut: "Double-check units and signs before locking your final answer.",
-          commonTrap: "Skipping intermediate unit conversions.",
+            .slice(0, 7),
+          finalAnswer: "Review the points above.",
+          examShortcut: "Double-check units, labels, and signs before finalizing your answer.",
+          commonTrap: "Skipping intermediate checks.",
         };
 
     await prisma.aiDoubtResolution
@@ -122,7 +139,7 @@ export async function POST(req: Request) {
         data: {
           studentId: session.userId,
           subjectId: null,
-          question: `[GuruLens] ${solution.transcribedQuestion.slice(0, 400)}`,
+          question: `[GuruLens:${safeMode}] ${solution.transcribedQuestion.slice(0, 400)}`,
           aiAnswer: `${solution.finalAnswer}\n${solution.steps.join("\n")}`.slice(0, 2000),
           status: "RESOLVED_BY_AI",
         },

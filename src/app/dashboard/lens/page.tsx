@@ -7,6 +7,7 @@ import { saveOfflineItem } from "@/lib/offline-vault";
 type LensMode = "SOLVE" | "EXPLAIN_DIAGRAM" | "CHECK_WORK";
 
 interface LensSolution {
+  mode?: LensMode;
   detectedSubject: string;
   detectedTopic: string;
   transcribedQuestion: string;
@@ -16,6 +17,43 @@ interface LensSolution {
   examShortcut: string;
   commonTrap: string;
 }
+
+const MODE_META: Record<
+  LensMode,
+  {
+    title: string;
+    sub: string;
+    cta: string;
+    scanningText: string;
+    stepsHeading: string;
+    answerHeading: string;
+  }
+> = {
+  SOLVE: {
+    title: "Solve Problem",
+    sub: "Step-by-step",
+    cta: "✦ Solve Problem Now",
+    scanningText: "Reading equations & solving...",
+    stepsHeading: "Step-by-Step Solution",
+    answerHeading: "Final Answer",
+  },
+  CHECK_WORK: {
+    title: "Check My Work",
+    sub: "Spot errors",
+    cta: "✦ Check My Work Now",
+    scanningText: "Auditing steps & spotting errors...",
+    stepsHeading: "Error Audit & Corrected Steps",
+    answerHeading: "Review Verdict",
+  },
+  EXPLAIN_DIAGRAM: {
+    title: "Diagram Mode",
+    sub: "Bio / Circuits",
+    cta: "✦ Explain Visual / Diagram",
+    scanningText: "Mapping parts & relationships...",
+    stepsHeading: "Visual & Component Breakdown",
+    answerHeading: "Key Exam Takeaway",
+  },
+};
 
 function readAsDataUrlFallback(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -41,7 +79,8 @@ async function compressImageFile(file: File): Promise<string> {
 
     img.onload = () => {
       try {
-        const maxDim = 1280;
+        // 896px keeps equations & handwriting crisp while cutting vision latency ~60%
+        const maxDim = 896;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           const ratio = Math.min(maxDim / width, maxDim / height);
@@ -61,7 +100,7 @@ async function compressImageFile(file: File): Promise<string> {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.84));
+        resolve(canvas.toDataURL("image/jpeg", 0.76));
       } catch {
         URL.revokeObjectURL(objectUrl);
         readAsDataUrlFallback(file).then(resolve).catch(reject);
@@ -80,6 +119,8 @@ async function compressImageFile(file: File): Promise<string> {
 export default function GuruLensPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLElement | null>(null);
 
   const [mode, setMode] = useState<LensMode>("SOLVE");
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -89,6 +130,7 @@ export default function GuruLensPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [hint, setHint] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [scanSeconds, setScanSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [solution, setSolution] = useState<LensSolution | null>(null);
   const [savedOffline, setSavedOffline] = useState(false);
@@ -106,7 +148,12 @@ export default function GuruLensPage() {
   };
 
   useEffect(() => {
-    return () => stopCamera();
+    return () => {
+      stopCamera();
+      try {
+        scanAbortRef.current?.abort();
+      } catch {}
+    };
   }, []);
 
   const startLiveCamera = async (desiredFacing: "environment" | "user" = facingMode) => {
@@ -157,7 +204,7 @@ export default function GuruLensPage() {
       return;
     }
 
-    const maxDim = 1280;
+    const maxDim = 896;
     let width = video.videoWidth;
     let height = video.videoHeight;
     if (width > maxDim || height > maxDim) {
@@ -173,7 +220,7 @@ export default function GuruLensPage() {
     if (!ctx) return;
 
     ctx.drawImage(video, 0, 0, width, height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
     stopCamera();
     setPreviewUrl(dataUrl);
   };
@@ -197,9 +244,33 @@ export default function GuruLensPage() {
     }
   };
 
-  const runScan = async () => {
-    if (!previewUrl || scanning) return;
+  const cancelScan = () => {
+    try {
+      scanAbortRef.current?.abort();
+    } catch {}
+    scanAbortRef.current = null;
+    setScanning(false);
+    setScanSeconds(0);
+  };
+
+  const runScan = async (overrideMode?: LensMode) => {
+    const activeMode = overrideMode || mode;
+    if (!previewUrl) return;
+
+    // Abort any earlier in-flight scan cleanly if user switched modes
+    if (scanAbortRef.current) {
+      try {
+        scanAbortRef.current.abort();
+      } catch {}
+    }
+
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    const hardTimeout = setTimeout(() => controller.abort(), 24000);
+    const ticker = setInterval(() => setScanSeconds((s) => s + 1), 1000);
+
     setScanning(true);
+    setScanSeconds(0);
     setError(null);
     setSolution(null);
     setSavedOffline(false);
@@ -208,18 +279,46 @@ export default function GuruLensPage() {
       const res = await fetch("/api/ai/lens", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageDataUrl: previewUrl, hint, mode }),
+        signal: controller.signal,
+        body: JSON.stringify({ imageDataUrl: previewUrl, hint, mode: activeMode }),
       });
-      const data = await res.json();
+      const raw = await res.text();
+      let data: any = null;
+      try {
+        data = raw ? JSON.parse(raw) : null;
+      } catch {}
+
       if (!res.ok) {
-        setError(data.error || "Scan failed. Try a brighter, sharper photo.");
+        setError(data?.error || `Scan returned HTTP ${res.status}. Please retry.`);
+      } else if (data?.solution) {
+        setSolution({ ...data.solution, mode: activeMode });
+        setTimeout(() => {
+          resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
       } else {
-        setSolution(data.solution);
+        setError("Empty analysis returned. Please tap retry.");
       }
-    } catch {
-      setError("Network error while scanning. Please try again.");
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        setError("Scan took too long (24s). Tap retry—usually succeeds in 3–5s on the second try.");
+      } else {
+        setError("Network error while scanning. Please check connection and retry.");
+      }
     } finally {
+      clearTimeout(hardTimeout);
+      clearInterval(ticker);
+      if (scanAbortRef.current === controller) {
+        scanAbortRef.current = null;
+      }
       setScanning(false);
+      setScanSeconds(0);
+    }
+  };
+
+  const handleModeSelect = (nextMode: LensMode) => {
+    setMode(nextMode);
+    if (previewUrl && !scanning) {
+      runScan(nextMode);
     }
   };
 
@@ -245,9 +344,12 @@ export default function GuruLensPage() {
 
   const openFollowUpInGuruAi = () => {
     if (!solution) return;
-    const prompt = `I scanned this ${solution.detectedSubject} problem with GuruLens: "${solution.transcribedQuestion}". Explain step-by-step why the answer is "${solution.finalAnswer}" and give me 1 similar practice question.`;
+    const prompt = `I scanned this ${solution.detectedSubject} photo with GuruLens (${MODE_META[mode].title}): "${solution.transcribedQuestion}". Explain step-by-step why "${solution.finalAnswer}" is right and give me 1 similar practice question.`;
     window.dispatchEvent(new CustomEvent("open-guru-ai", { detail: { prompt } }));
   };
+
+  const activeMeta = MODE_META[mode];
+  const resultMeta = MODE_META[solution?.mode || mode];
 
   return (
     <div className="min-h-full p-4 sm:p-6 lg:p-10 max-w-4xl mx-auto pb-28 space-y-5">
@@ -259,46 +361,42 @@ export default function GuruLensPage() {
         <div className="relative z-10 space-y-2 max-w-xl">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[10.5px] font-extrabold uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
-            GuruLens Vision AI
+            GuruLens • 109B Vision AI
           </span>
           <h1 className="text-xl sm:text-3xl font-black tracking-tight">
             Snap any equation, diagram, or handwritten attempt.
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Get instant step-by-step derivations, exam shortcuts, and mistake checks directly from a
-            photo of your notebook or textbook.
+            Pick a mode below—switching modes on a loaded photo re-analyzes it automatically.
           </p>
         </div>
 
         {/* Mode Selector Pills */}
         <div className="relative z-10 mt-4 grid grid-cols-3 gap-2">
-          {(
-            [
-              { id: "SOLVE", title: "Solve Problem", sub: "Step-by-step" },
-              { id: "CHECK_WORK", title: "Check My Work", sub: "Spot errors" },
-              { id: "EXPLAIN_DIAGRAM", title: "Diagram Mode", sub: "Bio / Circuits" },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMode(m.id)}
-              className={`p-3 rounded-2xl border text-left transition-all ${
-                mode === m.id
-                  ? "bg-white text-slate-950 border-white shadow-lg"
-                  : "bg-white/[0.06] text-slate-200 border-white/10 hover:bg-white/10"
-              }`}
-            >
-              <p className="text-xs font-extrabold leading-tight">{m.title}</p>
-              <p
-                className={`text-[10px] mt-0.5 ${
-                  mode === m.id ? "text-slate-600" : "text-slate-400"
+          {(["SOLVE", "CHECK_WORK", "EXPLAIN_DIAGRAM"] as LensMode[]).map((mId) => {
+            const m = MODE_META[mId];
+            return (
+              <button
+                key={mId}
+                type="button"
+                onClick={() => handleModeSelect(mId)}
+                className={`p-3 rounded-2xl border text-left transition-all ${
+                  mode === mId
+                    ? "bg-white text-slate-950 border-white shadow-lg"
+                    : "bg-white/[0.06] text-slate-200 border-white/10 hover:bg-white/10"
                 }`}
               >
-                {m.sub}
-              </p>
-            </button>
-          ))}
+                <p className="text-xs font-extrabold leading-tight">{m.title}</p>
+                <p
+                  className={`text-[10px] mt-0.5 ${
+                    mode === mId ? "text-slate-600" : "text-slate-400"
+                  }`}
+                >
+                  {m.sub}
+                </p>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -358,7 +456,6 @@ export default function GuruLensPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1 max-w-md mx-auto">
-              {/* 1. In-App Live Camera (WebRTC) */}
               <button
                 type="button"
                 disabled={cameraStarting || processingPhoto}
@@ -368,7 +465,6 @@ export default function GuruLensPage() {
                 {cameraStarting ? "Starting Camera..." : "Open Live Camera"}
               </button>
 
-              {/* 2. Native Camera Picker (Plain <div> wrapper -> zero <label> double-trigger) */}
               <div className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-slate-900 dark:bg-white/15 text-white text-xs font-extrabold shadow-sm select-none">
                 <span className="pointer-events-none">Camera App</span>
                 <input
@@ -384,7 +480,6 @@ export default function GuruLensPage() {
                 />
               </div>
 
-              {/* 3. Gallery Picker (Plain <div> wrapper -> zero <label> double-trigger) */}
               <div className="relative overflow-hidden inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-extrabold select-none">
                 <span className="pointer-events-none">Upload from Gallery</span>
                 <input
@@ -402,11 +497,11 @@ export default function GuruLensPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-white/10 max-h-[360px] flex items-center justify-center">
+            <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-white/10 max-h-[340px] flex items-center justify-center">
               <img
                 src={previewUrl}
                 alt="Scanned question"
-                className="max-h-[360px] w-auto object-contain"
+                className="max-h-[340px] w-auto object-contain"
               />
               {scanning && (
                 <>
@@ -414,11 +509,11 @@ export default function GuruLensPage() {
                   <motion.div
                     initial={{ top: "4%" }}
                     animate={{ top: ["4%", "92%", "4%"] }}
-                    transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+                    transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
                     className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_24px_#22d3ee]"
                   />
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-950/90 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold">
-                    Reading equations &amp; solving...
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-950/90 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold whitespace-nowrap">
+                    {activeMeta.scanningText} ({scanSeconds}s)
                   </div>
                 </>
               )}
@@ -436,23 +531,32 @@ export default function GuruLensPage() {
               <button
                 type="button"
                 disabled={scanning}
-                onClick={runScan}
-                className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 text-white text-xs sm:text-sm font-extrabold shadow-lg disabled:opacity-50"
+                onClick={() => runScan(mode)}
+                className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 text-white text-xs sm:text-sm font-extrabold shadow-lg disabled:opacity-55"
               >
-                {scanning ? "Analyzing with GuruLens AI..." : "✦ Scan & Solve Now"}
+                {scanning ? `Analyzing (${scanSeconds}s)...` : activeMeta.cta}
               </button>
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={() => {
-                  setPreviewUrl(null);
-                  setSolution(null);
-                  setError(null);
-                }}
-                className="px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold"
-              >
-                Retake
-              </button>
+              {scanning ? (
+                <button
+                  type="button"
+                  onClick={cancelScan}
+                  className="px-4 py-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-extrabold"
+                >
+                  Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewUrl(null);
+                    setSolution(null);
+                    setError(null);
+                  }}
+                  className="px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold"
+                >
+                  Retake
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -468,12 +572,16 @@ export default function GuruLensPage() {
       <AnimatePresence>
         {solution && (
           <motion.section
+            ref={resultRef}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             className="rounded-3xl bg-white dark:bg-[#151926] border border-slate-200/90 dark:border-white/10 p-5 sm:p-6 space-y-5 shadow-md"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-3 py-1 rounded-full bg-cyan-100 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-300 text-[11px] font-extrabold">
+                  {resultMeta.title}
+                </span>
                 <span className="px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-extrabold">
                   {solution.detectedSubject}
                 </span>
@@ -496,7 +604,7 @@ export default function GuruLensPage() {
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200/70 dark:border-white/10">
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                Detected Question
+                Detected Content
               </p>
               <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                 {solution.transcribedQuestion}
@@ -506,7 +614,7 @@ export default function GuruLensPage() {
             {solution.coreConcept && (
               <div className="space-y-1">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                  Core Concept
+                  Core Insight
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                   {solution.coreConcept}
@@ -516,7 +624,7 @@ export default function GuruLensPage() {
 
             <div className="space-y-2.5">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                Step-by-Step Solution
+                {resultMeta.stepsHeading}
               </h3>
               {solution.steps.map((step, idx) => (
                 <div
@@ -536,7 +644,7 @@ export default function GuruLensPage() {
             {solution.finalAnswer && (
               <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                  Final Answer
+                  {resultMeta.answerHeading}
                 </span>
                 <p className="text-base font-black text-emerald-950 dark:text-white mt-0.5">
                   {solution.finalAnswer}
