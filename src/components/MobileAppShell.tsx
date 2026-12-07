@@ -669,13 +669,13 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
             className="fixed inset-0 z-[9600] bg-slate-950/55 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
           >
-            <motion.aside
+            <motion.div
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", stiffness: 360, damping: 34 }}
               onClick={(e) => e.stopPropagation()}
-              className="h-full w-[82vw] max-w-[320px] bg-white dark:bg-[#101420] text-slate-900 dark:text-slate-100 shadow-2xl flex flex-col border-r border-slate-200/80 dark:border-white/10"
+              className="fixed top-0 left-0 bottom-0 h-[100dvh] w-[82vw] max-w-[320px] bg-white dark:bg-[#101420] text-slate-900 dark:text-slate-100 shadow-2xl flex flex-col border-r border-slate-200/80 dark:border-white/10"
             >
               <div className="px-5 pt-6 pb-4">
                 <div className="flex items-center justify-between gap-3">
@@ -848,7 +848,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                   Sign out
                 </button>
               </div>
-            </motion.aside>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
