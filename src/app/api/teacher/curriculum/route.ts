@@ -1,3 +1,4 @@
+import { getSubjectRecipientIds, sendPersonalizedNotifications } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
@@ -126,6 +127,29 @@ export async function POST(req: Request) {
           fileType: fileType || null
         }
       });
+      const mod = await prisma.curriculumModule.findUnique({
+        where: { id: moduleId },
+        select: { title: true, subjectId: true },
+      }).catch(() => null);
+      if (mod?.subjectId) {
+        const [recipients, subj] = await Promise.all([
+          getSubjectRecipientIds(mod.subjectId),
+          prisma.subject.findUnique({ where: { id: mod.subjectId }, select: { name: true } }).catch(() => null),
+        ]);
+        await sendPersonalizedNotifications({
+          recipientIds: recipients,
+          role: "STUDENT",
+          category: "NOTES",
+          priority: "NORMAL",
+          href: "/dashboard/curriculum",
+          actionLabel: "Read Notes",
+          dedupeKey: `note_new:${topic.id}`,
+          buildMessage: (r) => ({
+            title: `New Notes • ${subj?.name || "Course"}`,
+            body: `Hi ${r.firstName}, "${topic.title}" was just added under ${mod.title}—ready for your ${r.goalShort} prep.`,
+          }),
+        });
+      }
       return NextResponse.json({ success: true, topic });
     }
 
@@ -156,6 +180,23 @@ export async function POST(req: Request) {
           }
         }
       });
+      const [recipients, subj] = await Promise.all([
+        getSubjectRecipientIds(subjectId),
+        prisma.subject.findUnique({ where: { id: subjectId }, select: { name: true } }),
+      ]);
+      await sendPersonalizedNotifications({
+        recipientIds: recipients,
+        role: "STUDENT",
+        category: "QUIZ",
+        priority: "NORMAL",
+        href: "/dashboard/mock-lab",
+        actionLabel: "Start Quiz",
+        dedupeKey: `quiz_new:${quiz.id}`,
+        buildMessage: (r) => ({
+          title: `New Quiz • ${subj?.name || "Course"}`,
+          body: `Hi ${r.firstName}, "${quiz.title}" (${questions.length} Qs) is live—a sharp check for your ${r.goalShort} goal.`,
+        }),
+      });
       return NextResponse.json({ success: true, quiz });
     }
 
@@ -183,6 +224,26 @@ export async function POST(req: Request) {
           fileType: fileType || null
         }
       });
+      const [recipients, subj] = await Promise.all([
+        getSubjectRecipientIds(subjectId),
+        prisma.subject.findUnique({ where: { id: subjectId }, select: { name: true } }),
+      ]);
+      const dueStr = assignment.dueDate
+        ? ` (due ${new Date(assignment.dueDate).toLocaleDateString("en-IN", { month: "short", day: "numeric" })})`
+        : "";
+      await sendPersonalizedNotifications({
+        recipientIds: recipients,
+        role: "STUDENT",
+        category: "ASSIGNMENT",
+        priority: "NORMAL",
+        href: "/dashboard/curriculum",
+        actionLabel: "View Assignment",
+        dedupeKey: `assign_new:${assignment.id}`,
+        buildMessage: (r) => ({
+          title: `New Assignment • ${subj?.name || "Course"}`,
+          body: `Hi ${r.firstName}, "${assignment.title}"${dueStr} is ready inside Courses & Notes.`,
+        }),
+      });
       return NextResponse.json({ success: true, assignment });
     }
 
@@ -204,6 +265,23 @@ export async function POST(req: Request) {
           status: "GRADED",
           gradedAt: new Date()
         }
+      });
+      const asgn = await prisma.academicAssignment.findUnique({
+        where: { id: updated.assignmentId },
+        select: { title: true, maxMarks: true },
+      }).catch(() => null);
+      await sendPersonalizedNotifications({
+        recipientIds: [updated.studentId],
+        role: "STUDENT",
+        category: "GRADE",
+        priority: "NORMAL",
+        href: "/dashboard/curriculum",
+        actionLabel: "View Feedback",
+        dedupeKey: `grade:${updated.id}:${updated.awardedMarks}`,
+        buildMessage: (r) => ({
+          title: `Assignment Graded • ${updated.awardedMarks}/${asgn?.maxMarks || 100}`,
+          body: `Hi ${r.firstName}, your faculty graded "${asgn?.title || "your submission"}" with personal feedback.`,
+        }),
       });
       return NextResponse.json({ success: true, submission: updated });
     }

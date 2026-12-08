@@ -1,3 +1,4 @@
+import { getSubjectRecipientIds, sendPersonalizedNotifications } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
@@ -122,6 +123,24 @@ export async function POST(req: Request) {
           questions: { create: sanitized },
         },
         include: { _count: { select: { questions: true } } },
+      });
+
+      const [recipients, subj] = await Promise.all([
+        getSubjectRecipientIds(subjectId),
+        prisma.subject.findUnique({ where: { id: subjectId }, select: { name: true } }),
+      ]);
+      await sendPersonalizedNotifications({
+        recipientIds: recipients,
+        role: "STUDENT",
+        category: "QUIZ",
+        priority: "NORMAL",
+        href: "/dashboard/mock-lab",
+        actionLabel: "Attempt Quiz",
+        dedupeKey: `quiz_new:${created.id}`,
+        buildMessage: (r) => ({
+          title: `New Practice Quiz • ${subj?.name || "Course"}`,
+          body: `Hi ${r.firstName}, "${created.title}" (${created._count.questions} Qs) is ready for your ${r.goalShort} practice.`,
+        }),
       });
 
       return NextResponse.json({

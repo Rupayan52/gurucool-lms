@@ -1,3 +1,4 @@
+import { firstNameOf, upsertGroupedNotification } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
@@ -142,6 +143,30 @@ export async function POST(req: Request) {
           status: "SUBMITTED"
         }
       });
+
+      const [asgn, stu] = await Promise.all([
+        prisma.academicAssignment.findUnique({ where: { id: assignmentId }, select: { teacherId: true, title: true } }),
+        prisma.user.findUnique({ where: { id: studentId }, select: { name: true } }),
+      ]);
+      if (asgn?.teacherId) {
+        await upsertGroupedNotification({
+          userId: asgn.teacherId,
+          role: "TEACHER",
+          category: "ASSIGNMENT",
+          priority: "NORMAL",
+          dedupeKey: `sub_assign:${assignmentId}`,
+          href: "/teacher/grader",
+          actionLabel: "Open AI Grader",
+          buildMessage: (count, profFirst) => ({
+            title: count === 1
+              ? `Submission Received • ${asgn.title.slice(0, 45)}`
+              : `${count} Submissions Ready • ${asgn.title.slice(0, 40)}`,
+            body: count === 1
+              ? `Hi Prof. ${profFirst}, ${firstNameOf(stu?.name, "A student")} submitted "${asgn.title}"—ready for 1-click AI Pre-Grading.`
+              : `Hi Prof. ${profFirst}, ${count} students have submitted "${asgn.title}"—review whenever convenient in AI Grader.`,
+          }),
+        });
+      }
 
       return NextResponse.json({ success: true, submission });
     }

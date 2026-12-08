@@ -1,3 +1,4 @@
+import { sendPersonalizedNotifications } from "@/lib/notifications";
 import { requireAuth } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -416,6 +417,22 @@ export async function POST(req: Request) {
             description: ticketDesc,
             status: "OPEN",
           },
+        });
+      }
+
+      if (createdDoubt && targetTeacherId) {
+        await sendPersonalizedNotifications({
+          recipientIds: [targetTeacherId],
+          role: "TEACHER",
+          category: "DOUBT",
+          priority: "NORMAL",
+          href: "/teacher/doubts",
+          actionLabel: "Open Doubt Queue",
+          dedupeKey: `doubt_ai_esc:${createdDoubt.id}`,
+          buildMessage: (r) => ({
+            title: `Escalated from GuruAI • ${resolvedSubjectName}`,
+            body: `Hi Prof. ${r.firstName}, ${userContext.firstName} escalated: "${createdDoubt.title.slice(0, 90)}".`,
+          }),
         });
       }
 

@@ -1,3 +1,4 @@
+import { firstNameOf, sendPersonalizedNotifications } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
@@ -29,6 +30,19 @@ export async function POST(req: Request) {
         update: { reason, isLocked: true, approvedDate: null, isClosed: false, terminationReason: null }, 
         create: { studentId: auth.userId, teacherId, reason, isLocked: true }
       });
+      const student = await prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } });
+      await sendPersonalizedNotifications({
+        recipientIds: [teacherId],
+        role: "TEACHER",
+        category: "HUB_1ON1",
+        priority: "NORMAL",
+        href: "/teacher/resolution-center",
+        actionLabel: "Review Request",
+        buildMessage: (r) => ({
+          title: `1-on-1 Request • ${firstNameOf(student?.name, "Student")}`,
+          body: `Hi Prof. ${r.firstName}, ${student?.name || "a student"} requested a private session: "${String(reason).slice(0, 90)}"`,
+        }),
+      });
       return NextResponse.json({ success: true, thread });
     }
 
@@ -37,6 +51,26 @@ export async function POST(req: Request) {
       const updated = await prisma.directThread.update({
         where: { id: threadId, teacherId: auth.userId },
         data: { isLocked: false, approvedDate: new Date(date) }
+      });
+      const teacher = await prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } });
+      const slotStr = new Date(date).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      await sendPersonalizedNotifications({
+        recipientIds: [updated.studentId],
+        role: "STUDENT",
+        category: "HUB_1ON1",
+        priority: "URGENT",
+        href: "/dashboard/forum",
+        actionLabel: "Open 1-on-1 Room",
+        buildMessage: (r) => ({
+          title: `1-on-1 Approved • Prof. ${teacher?.name || "Faculty"}`,
+          body: `Great news, ${r.firstName}! Your private room is unlocked and scheduled for ${slotStr} IST.`,
+        }),
       });
       return NextResponse.json({ success: true, updated });
     }

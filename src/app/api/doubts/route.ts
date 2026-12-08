@@ -1,3 +1,4 @@
+import { firstNameOf, sendPersonalizedNotifications } from "@/lib/notifications";
 import { requireAuth, validateUpload } from "@/lib/auth-guard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -152,6 +153,24 @@ export async function POST(req: Request) {
         }
       });
 
+      const [student, subj] = await Promise.all([
+        prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } }),
+        prisma.subject.findUnique({ where: { id: subjectId }, select: { name: true } }),
+      ]);
+      await sendPersonalizedNotifications({
+        recipientIds: [teacherId],
+        role: "TEACHER",
+        category: "DOUBT",
+        priority: "NORMAL",
+        href: "/teacher/doubts",
+        actionLabel: "Answer Doubt",
+        dedupeKey: `doubt_new:${doubt.id}`,
+        buildMessage: (r) => ({
+          title: `New ${subj?.name || "Course"} Doubt • ${firstNameOf(student?.name, "Student")}`,
+          body: `Hi Prof. ${r.firstName}, ${student?.name || "a student"} asked: "${doubt.title.slice(0, 95)}"`,
+        }),
+      });
+
       return NextResponse.json({ success: true, doubt });
     }
 
@@ -185,6 +204,24 @@ export async function POST(req: Request) {
         }
       });
 
+      const [teacher, subj] = await Promise.all([
+        prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } }),
+        prisma.subject.findUnique({ where: { id: updated.subjectId }, select: { name: true } }),
+      ]);
+      await sendPersonalizedNotifications({
+        recipientIds: [updated.studentId],
+        role: "STUDENT",
+        category: "DOUBT",
+        priority: meetingLink ? "URGENT" : "NORMAL",
+        href: "/dashboard/doubts",
+        actionLabel: meetingLink ? "View Answer & Video" : "Read Solution",
+        dedupeKey: `doubt_ans:${updated.id}:${Date.now()}`,
+        buildMessage: (r) => ({
+          title: `Doubt Resolved • ${subj?.name || "Course"}`,
+          body: `Hi ${r.firstName}, Prof. ${teacher?.name || "Faculty"} answered "${updated.title.slice(0, 80)}"${meetingLink ? " and attached a 1-on-1 video room." : "."}`,
+        }),
+      });
+
       return NextResponse.json({ success: true, doubt: updated });
     }
 
@@ -208,6 +245,20 @@ export async function POST(req: Request) {
           description: updatedDesc,
           status: "OPEN"
         }
+      });
+
+      const student = await prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } });
+      await sendPersonalizedNotifications({
+        recipientIds: [updated.teacherId],
+        role: "TEACHER",
+        category: "DOUBT",
+        priority: "NORMAL",
+        href: "/teacher/doubts",
+        actionLabel: "View Follow-Up",
+        buildMessage: (r) => ({
+          title: `Follow-Up Doubt • ${firstNameOf(student?.name, "Student")}`,
+          body: `Hi Prof. ${r.firstName}, ${student?.name || "a student"} added a follow-up on "${updated.title.slice(0, 85)}".`,
+        }),
       });
 
       return NextResponse.json({ success: true, doubt: updated });

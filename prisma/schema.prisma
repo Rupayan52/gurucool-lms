@@ -466,3 +466,52 @@ model AiDoubtResolution {
    status      String   @default("RESOLVED_BY_AI") // RESOLVED_BY_AI or ESCALATED_TO_FACULTY
    createdAt   DateTime @default(now())
 }
+
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String
+  role        String   @default("STUDENT") // STUDENT | TEACHER
+  category    String   @default("SYSTEM")  // LIVE_CLASS | QUIZ | NOTES | ASSIGNMENT | DOUBT | HUB_1ON1 | GRADE | REMINDER | SYSTEM
+  priority    String   @default("NORMAL")  // URGENT | NORMAL | GENTLE
+  title       String
+  body        String
+  href        String   @default("/dashboard")
+  actionLabel String?
+  dedupeKey   String?
+  groupCount  Int      @default(1)
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, dedupeKey])
+}
+
+model NotificationPreference {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  quietHoursOn     Boolean  @default(true)
+  quietStartHour   Int      @default(22) // 10:00 PM IST
+  quietEndHour     Int      @default(7)  // 7:00 AM IST
+  allowUrgentToast Boolean  @default(true)
+  liveClasses      Boolean  @default(true)
+  quizzesAndNotes  Boolean  @default(true)
+  doubtsAndHubs    Boolean  @default(true)
+  smartReminders   Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+}
+
+
+model PushDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  role      String   @default("STUDENT")      // STUDENT | TEACHER
+  platform  String   @default("EXPO_ANDROID") // EXPO_ANDROID | EXPO_IOS | WEB_PWA
+  token     String   @unique
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, enabled])
+}

@@ -1,6 +1,8 @@
 "use client";
 import { NavIcon, NavIconName } from "@/components/ui/NavIcons";
 import { FloatingAiBuddy } from "@/components/FloatingAiBuddy";
+import { NotificationBell } from "@/components/NotificationBell";
+import { AppUpdateBanner } from "@/components/AppUpdateBanner";
 import { clearSwrCache, installFastSwrFetch, prewarmPortalData } from "@/lib/fast-cache";
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -149,7 +151,66 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
   useEffect(() => {
     installFastSwrFetch();
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
   }, []);
+
+  // Bridge real Android/iOS Expo push tokens + notification tap deep-links
+  useEffect(() => {
+    if (!showAppChrome || typeof window === "undefined") return;
+    const roleHeader = isTeacherRoute ? "TEACHER" : "STUDENT";
+
+    const syncToken = (token?: string, platform = "EXPO_ANDROID") => {
+      if (!token || typeof token !== "string") return;
+      try {
+        localStorage.setItem("gc_native_push_token", token);
+      } catch {}
+      fetch("/api/notifications/push-device", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-portal-role": roleHeader },
+        body: JSON.stringify({ token, platform }),
+      }).catch(() => {});
+    };
+
+    const injected = (window as any).__GC_EXPO_PUSH_TOKEN__ || localStorage.getItem("gc_native_push_token");
+    if (injected) {
+      syncToken(injected, (window as any).__GC_NATIVE_PLATFORM__ || "EXPO_ANDROID");
+    }
+
+    // Request token from Expo WebView wrapper if already ready
+    try {
+      (window as any).ReactNativeWebView?.postMessage(
+        JSON.stringify({ type: "GURUCOOL_REQUEST_PUSH_TOKEN", role: roleHeader })
+      );
+    } catch {}
+
+    const onTokenEvent = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.token) syncToken(detail.token, detail.platform || "EXPO_ANDROID");
+    };
+    const onNativeNav = (e: Event) => {
+      const href = (e as CustomEvent).detail?.href;
+      if (typeof href === "string" && href.startsWith("/")) {
+        router.push(href);
+      }
+    };
+    const onSwMsg = (event: MessageEvent) => {
+      if (event.data?.type === "GC_NAVIGATE" && typeof event.data.href === "string") {
+        router.push(event.data.href);
+      }
+    };
+
+    window.addEventListener("gc-native-push-token", onTokenEvent);
+    window.addEventListener("gc-native-navigate", onNativeNav);
+    navigator.serviceWorker?.addEventListener("message", onSwMsg);
+
+    return () => {
+      window.removeEventListener("gc-native-push-token", onTokenEvent);
+      window.removeEventListener("gc-native-navigate", onNativeNav);
+      navigator.serviceWorker?.removeEventListener("message", onSwMsg);
+    };
+  }, [showAppChrome, isTeacherRoute, router]);
 
   useEffect(() => {
     const checkViewport = () => {
@@ -341,6 +402,14 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
     setDrawerOpen(false);
     try {
       sessionStorage.clear();
+      try {
+        const tok = localStorage.getItem("gc_native_push_token");
+        await fetch("/api/notifications/push-device", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", "x-portal-role": isTeacherRoute ? "TEACHER" : "STUDENT" },
+          body: JSON.stringify({ token: tok || undefined }),
+        }).catch(() => {});
+      } catch {}
       clearSwrCache(true);
       setStudentUser(null);
       setFacultyUser(null);
@@ -631,6 +700,8 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         </div>
       )}
 
+      <AppUpdateBanner />
+
       {showAppChrome && pendingTab && (
         <div className="fixed top-0 left-0 right-0 z-[9900] h-[3px] overflow-hidden bg-indigo-500/20 pointer-events-none">
           <motion.div
@@ -703,6 +774,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <NotificationBell role={isTeacherRoute ? "TEACHER" : "STUDENT"} />
             <button
               type="button"
               onClick={() => {

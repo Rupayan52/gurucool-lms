@@ -164,7 +164,8 @@ export function installFastSwrFetch() {
       url.startsWith("/api/chat") ||
       url.startsWith("/api/threads") ||
       url.startsWith("/api/ai/") ||
-      url.startsWith("/api/app/version");
+      url.startsWith("/api/app/version") ||
+      url.startsWith("/api/notifications");
 
     if (bypassSwr) {
       return nativeFetch(input, init);

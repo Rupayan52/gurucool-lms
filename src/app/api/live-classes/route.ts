@@ -1,3 +1,4 @@
+import { getSubjectRecipientIds, sendPersonalizedNotifications } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
@@ -337,6 +338,40 @@ export async function POST(req: Request) {
         }
       });
 
+      const [recipients, teacher] = await Promise.all([
+        getSubjectRecipientIds(subjectId, session.targetStudentIds),
+        prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } }),
+      ]);
+      const profName = teacher?.name || "your professor";
+      const subjName = subject?.name || "your course";
+      const timeLabel = new Date(session.scheduledAt).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+
+      await sendPersonalizedNotifications({
+        recipientIds: recipients,
+        role: "STUDENT",
+        category: "LIVE_CLASS",
+        priority: startImmediately ? "URGENT" : "NORMAL",
+        href: "/dashboard/player",
+        actionLabel: startImmediately ? "Join Live Now" : "View Schedule",
+        dedupeKey: startImmediately ? `live_now:${session.id}` : `live_sched:${session.id}`,
+        buildMessage: (r) =>
+          startImmediately
+            ? {
+                title: `Live Now • ${subjName}`,
+                body: `Hi ${r.firstName}, Prof. ${profName} just opened "${session.title}". Tap to join the front bench.`,
+              }
+            : {
+                title: `Class Scheduled • ${subjName}`,
+                body: `Hi ${r.firstName}, Prof. ${profName} scheduled "${session.title}" for ${timeLabel} IST.`,
+              },
+      });
+
       return NextResponse.json({ success: true, session });
     }
 
@@ -411,6 +446,25 @@ export async function POST(req: Request) {
           isRoomLocked: false,
           startedAt: new Date()
         }
+      });
+
+      const [recipients, teacher, subj] = await Promise.all([
+        getSubjectRecipientIds(existing.subjectId, existing.targetStudentIds),
+        prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } }),
+        prisma.subject.findUnique({ where: { id: existing.subjectId }, select: { name: true } }),
+      ]);
+      await sendPersonalizedNotifications({
+        recipientIds: recipients,
+        role: "STUDENT",
+        category: "LIVE_CLASS",
+        priority: "URGENT",
+        href: "/dashboard/player",
+        actionLabel: "Join Live Now",
+        dedupeKey: `live_now:${updated.id}`,
+        buildMessage: (r) => ({
+          title: `Live Now • ${subj?.name || "Class"}`,
+          body: `Hi ${r.firstName}, Prof. ${teacher?.name || "Faculty"} has started "${updated.title}". Join whenever you're ready.`,
+        }),
       });
 
       return NextResponse.json({ success: true, session: updated });

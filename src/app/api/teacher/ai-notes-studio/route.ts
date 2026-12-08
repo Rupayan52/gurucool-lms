@@ -1,3 +1,4 @@
+import { getSubjectRecipientIds, sendPersonalizedNotifications } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
@@ -102,6 +103,24 @@ export async function POST(req: Request) {
           contentType: "NOTE",
           bodyText: bodyText.trim(),
         },
+      });
+
+      const [recipients, subj] = await Promise.all([
+        getSubjectRecipientIds(subjectId),
+        prisma.subject.findUnique({ where: { id: subjectId }, select: { name: true } }),
+      ]);
+      await sendPersonalizedNotifications({
+        recipientIds: recipients,
+        role: "STUDENT",
+        category: "NOTES",
+        priority: "NORMAL",
+        href: "/dashboard/curriculum",
+        actionLabel: "Open Notes",
+        dedupeKey: `note_new:${topic.id}`,
+        buildMessage: (r) => ({
+          title: `New Lecture Notes • ${subj?.name || "Course"}`,
+          body: `Hi ${r.firstName}, "${topic.title}" has been published—tap to revise or generate flashcards.`,
+        }),
       });
 
       return NextResponse.json({

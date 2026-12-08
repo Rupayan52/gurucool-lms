@@ -1,3 +1,4 @@
+import { sendPersonalizedNotifications } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
@@ -120,6 +121,20 @@ export async function POST(req: Request) {
           status: "GRADED",
           gradedAt: new Date(),
         },
+      });
+
+      await sendPersonalizedNotifications({
+        recipientIds: [sub.studentId],
+        role: "STUDENT",
+        category: "GRADE",
+        priority: "NORMAL",
+        href: "/dashboard/curriculum",
+        actionLabel: "View Score & Feedback",
+        dedupeKey: `grade:${updated.id}:${marks}`,
+        buildMessage: (r) => ({
+          title: `Graded: ${marks}/${sub.assignment.maxMarks} • ${sub.assignment.title.slice(0, 45)}`,
+          body: `Hi ${r.firstName}, your faculty reviewed your submission and left personalized feedback.`,
+        }),
       });
 
       return NextResponse.json({ success: true, submission: updated });
