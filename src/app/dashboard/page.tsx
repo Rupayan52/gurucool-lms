@@ -208,7 +208,7 @@ export default function StudentStudyHomePage() {
   const openDoubts = data?.openDoubtsCount || 0;
 
   return (
-    <div className="relative min-h-full bg-[#F8F9FC] dark:bg-[#0B0F19]">
+    <div className="relative min-h-full w-full max-w-full overflow-x-hidden bg-[#F8F9FC] dark:bg-[#0B0F19]">
       {/* Subtle Top Atmospheric Glow (Edge-to-Edge, Never Boxed) */}
       <div
         aria-hidden
@@ -298,7 +298,7 @@ export default function StudentStudyHomePage() {
             </form>
 
             {/* Horizontally Scrollable Prompt Chips with Subtle Edge Fade */}
-            <div className="relative -mx-1">
+            <div className="relative w-full max-w-full overflow-hidden">
               <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar px-1 pr-6">
                 {aiQuickActions.map((act) => (
                   <button

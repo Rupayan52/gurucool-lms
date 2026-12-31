@@ -399,7 +399,7 @@ export default function DashboardLayout({
       </header>
 
       {/* MAIN BODY */}
-      <div className="flex flex-1 lg:overflow-hidden">
+      <div className="flex flex-1 min-w-0 w-full lg:overflow-hidden">
         {/* Desktop Primary Rail */}
         <aside
           data-desktop-sidebar="true"
@@ -531,7 +531,7 @@ export default function DashboardLayout({
         )}
 
         <main
-          className={`flex-1 overflow-visible lg:overflow-y-auto select-text transition-colors duration-200 ${
+          className={`flex-1 min-w-0 w-full max-w-full overflow-visible lg:overflow-y-auto select-text transition-colors duration-200 ${
             isDark ? "bg-[#0F111A] text-slate-100" : "bg-[#F7F8FA] text-slate-900"
           }`}
         >
