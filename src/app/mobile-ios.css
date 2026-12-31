@@ -2,12 +2,20 @@
   min-height: 100%;
 }
 
+html, body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overflow-x: clip;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
 button, [role="button"] {
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
-  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 }
 
 a {
@@ -20,15 +28,36 @@ button:active, [role="button"]:active {
   transform: scale(0.96);
 }
 
-html, body {
-  -webkit-tap-highlight-color: transparent;
-  -webkit-touch-callout: none;
-  overflow-x: clip;
-}
-
 input, textarea, select, [contenteditable="true"] {
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* Flagship Native Range Sliders (replaces raw browser sliders on Roadmap, Focus, etc.) */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.18);
+  outline: none;
+}
+
+html.dark input[type="range"],
+html[data-gc-theme="dark"] input[type="range"] {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.45);
+  cursor: pointer;
 }
 
 @media (max-width: 1023px) {
@@ -57,9 +86,14 @@ input, textarea, select, [contenteditable="true"] {
     font-size: 16px !important;
   }
 
+  input:focus, select:focus, textarea:focus {
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+  }
+
+  /* Generous top + bottom clearance so subpages NEVER clip under header or floating dock */
   .gc-mobile-shell-active {
-    padding-top: 58px !important;
-    padding-bottom: 104px !important;
+    padding-top: 62px !important;
+    padding-bottom: 116px !important;
     min-height: 100dvh !important;
   }
 
@@ -70,37 +104,46 @@ input, textarea, select, [contenteditable="true"] {
   }
 }
 
-/* Flagship 58px Top Glass Bar */
+/* Crisp Opaque-When-Scrolled 60px Top Bar (Zero Text Bleed Behind Logo) */
 .gc-ios-topbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 58px;
+  height: 60px;
   z-index: 8000;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .gc-ios-topbar-dark {
-  background: rgba(11, 15, 25, 0.90);
+  background: #0B0F19;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   color: #f8fafc;
 }
 
+.gc-ios-topbar-dark.scrolled {
+  background: rgba(11, 15, 25, 0.98);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+}
+
 .gc-ios-topbar-light {
-  background: rgba(244, 246, 252, 0.92);
+  background: #F4F6FC;
   border-bottom: 1px solid rgba(15, 23, 42, 0.07);
   color: #0f172a;
 }
 
+.gc-ios-topbar-light.scrolled {
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+}
+
 .gc-back-toast {
   position: fixed;
-  bottom: 90px;
+  bottom: 92px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -116,7 +159,7 @@ input, textarea, select, [contenteditable="true"] {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
-/* Google Photos–Inspired Floating Capsule Dock + Detached Circular AI Orb */
+/* Google Photos–Style Floating Capsule Dock + Detached Circular AI Orb */
 .gc-float-dock-wrap {
   position: fixed;
   left: 12px;
@@ -128,6 +171,15 @@ input, textarea, select, [contenteditable="true"] {
   justify-content: space-between;
   gap: 10px;
   pointer-events: none;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  will-change: transform, opacity;
+}
+
+.gc-float-dock-wrap.gc-dock-hidden,
+body.gc-modal-open .gc-float-dock-wrap {
+  transform: translateY(120px) scale(0.95) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .gc-float-pill {
@@ -146,15 +198,15 @@ input, textarea, select, [contenteditable="true"] {
 }
 
 .gc-float-pill-dark {
-  background: rgba(20, 24, 34, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  background: rgba(18, 22, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
 }
 
 .gc-float-pill-light {
-  background: rgba(18, 22, 34, 0.94);
+  background: rgba(16, 20, 32, 0.95);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.30), 0 1px 0 rgba(255, 255, 255, 0.12) inset;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.32), 0 1px 0 rgba(255, 255, 255, 0.12) inset;
 }
 
 .gc-float-tab {
@@ -165,7 +217,7 @@ input, textarea, select, [contenteditable="true"] {
   border-radius: 999px;
   border: none;
   background: transparent;
-  color: rgba(226, 232, 240, 0.68);
+  color: rgba(226, 232, 240, 0.66);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -187,8 +239,8 @@ input, textarea, select, [contenteditable="true"] {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   z-index: -1;
 }
 
@@ -213,7 +265,7 @@ input, textarea, select, [contenteditable="true"] {
   height: 58px;
   border-radius: 999px;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.30);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -222,12 +274,12 @@ input, textarea, select, [contenteditable="true"] {
 
 .gc-float-ai-orb-student {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
-  box-shadow: 0 12px 28px rgba(109, 40, 217, 0.48), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  box-shadow: 0 14px 30px rgba(109, 40, 217, 0.48), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
 }
 
 .gc-float-ai-orb-teacher {
   background: linear-gradient(135deg, #f43f5e 0%, #e11d48 52%, #4f46e5 100%);
-  box-shadow: 0 12px 28px rgba(225, 29, 72, 0.44), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  box-shadow: 0 14px 30px rgba(225, 29, 72, 0.44), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
 }
 
 .hide-scrollbar::-webkit-scrollbar { display: none; }

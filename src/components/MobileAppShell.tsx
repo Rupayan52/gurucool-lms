@@ -74,6 +74,8 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [backToast, setBackToast] = useState<string | null>(null);
   const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const lastBackPressRef = useRef<number>(0);
   const drawerOpenRef = useRef<boolean>(false);
   const profileMenuOpenRef = useRef<boolean>(false);
@@ -365,6 +367,42 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
   }, [pathname, isTeacherRoute, isStudentRoute, router]);
 
   const activeTabs = isTeacherRoute ? TEACHER_TABS : STUDENT_TABS;
+  const isSubPage = showAppChrome && !activeTabs.some((t) =>
+    t.matchExact ? pathname === t.href : pathname === t.href || pathname.startsWith(t.href + "/")
+  );
+
+  useEffect(() => {
+    if (!showAppChrome || typeof window === "undefined") return;
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    let baseH = window.visualViewport?.height || window.innerHeight;
+    const checkKb = () => {
+      const vh = window.visualViewport?.height || window.innerHeight;
+      if (vh > baseH) baseH = vh;
+      const focused = document.activeElement?.tagName;
+      const isTextInput = focused === "INPUT" || focused === "TEXTAREA" || focused === "SELECT";
+      setKeyboardOpen(isTextInput && baseH - vh > 130);
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        setTimeout(checkKb, 180);
+      }
+    };
+    const onFocusOut = () => setTimeout(() => setKeyboardOpen(false), 120);
+
+    window.visualViewport?.addEventListener("resize", checkKb);
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.visualViewport?.removeEventListener("resize", checkKb);
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("focusout", onFocusOut);
+    };
+  }, [showAppChrome, pathname]);
   const isTabActive = (item: NavItem) => {
     if (item.matchExact) return pathname === item.href;
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -720,47 +758,77 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         <header
           className={`gc-ios-topbar ${
             isDarkTheme ? "gc-ios-topbar-dark" : "gc-ios-topbar-light"
-          }`}
+          } ${scrolled ? "scrolled" : ""}`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("LIGHT");
-                setProfileMenuOpen(false);
-                setDrawerOpen(true);
-              }}
-              aria-label="Open Menu"
-              className={`w-9 h-9 -ml-1 rounded-full flex items-center justify-center transition-colors shrink-0 ${
-                isDarkTheme
-                  ? "text-slate-200 hover:bg-white/10"
-                  : "text-slate-700 hover:bg-slate-900/5"
-              }`}
-            >
-              <svg className="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" d="M4 7.5h16M4 16.5h11" />
-              </svg>
-            </button>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {isSubPage ? (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic("LIGHT");
+                  setProfileMenuOpen(false);
+                  setDrawerOpen(false);
+                  if (typeof window !== "undefined" && window.history.length > 1) {
+                    router.back();
+                  } else {
+                    router.push(isTeacherRoute ? "/teacher" : "/dashboard");
+                  }
+                }}
+                aria-label="Go Back"
+                className={`w-9 h-9 -ml-1 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                  isDarkTheme
+                    ? "bg-white/[0.07] text-white active:bg-white/15"
+                    : "bg-slate-900/[0.06] text-slate-800 active:bg-slate-900/10"
+                }`}
+              >
+                <svg className="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.3}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic("LIGHT");
+                  setProfileMenuOpen(false);
+                  setDrawerOpen(true);
+                }}
+                aria-label="Open Menu"
+                className={`w-9 h-9 -ml-1 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                  isDarkTheme
+                    ? "text-slate-200 active:bg-white/10"
+                    : "text-slate-700 active:bg-slate-900/5"
+                }`}
+              >
+                <svg className="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" d="M4 7.5h16M4 16.5h11" />
+                </svg>
+              </button>
+            )}
 
             <div
               className="flex items-center gap-2 min-w-0 cursor-pointer"
               onClick={() => {
-                triggerHaptic("LIGHT");
-                router.push(isTeacherRoute ? "/teacher" : "/dashboard");
+                if (!isSubPage) {
+                  triggerHaptic("LIGHT");
+                  router.push(isTeacherRoute ? "/teacher" : "/dashboard");
+                }
               }}
             >
-              <img
-                src="/gurucool-logo.svg"
-                alt="GuruCool"
-                className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-white/15"
-              />
+              {!isSubPage && (
+                <img
+                  src="/gurucool-logo.svg"
+                  alt="GuruCool"
+                  className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-black/10 dark:ring-white/15"
+                />
+              )}
               <h1 className="text-[17px] font-extrabold tracking-tight truncate leading-none">
                 {activeTitle === "Study" ? "GuruCool" : activeTitle}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <NotificationBell role={isTeacherRoute ? "TEACHER" : "STUDENT"} />
             <button
               type="button"
@@ -789,7 +857,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
               </div>
               <span
                 className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
-                  isDarkTheme ? "border-[#0B0F19]" : "border-[#F8F9FC]"
+                  isDarkTheme ? "border-[#0B0F19]" : "border-[#F4F6FC]"
                 } ${presenceDotColor}`}
               />
             </button>
@@ -1179,7 +1247,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       </div>
 
       {showAppChrome && (
-        <div className="gc-float-dock-wrap" aria-label="Bottom Navigation">
+        <div className={`gc-float-dock-wrap ${keyboardOpen || drawerOpen || profileMenuOpen ? "gc-dock-hidden" : ""}`} aria-label="Bottom Navigation">
           <nav
             className={`gc-float-pill ${
               isDarkTheme ? "gc-float-pill-dark" : "gc-float-pill-light"
