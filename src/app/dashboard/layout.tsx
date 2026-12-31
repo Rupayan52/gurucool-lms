@@ -208,7 +208,7 @@ export default function DashboardLayout({
     <div
       data-theme={theme}
       className={`min-h-full lg:h-screen w-full lg:w-screen lg:overflow-hidden flex flex-col font-sans transition-colors duration-200 ${
-        isDark ? "bg-[#0F111A] text-slate-100" : "bg-[#F7F8FA] text-slate-900"
+        isDark ? "bg-[#0B0F19] text-slate-100" : "bg-[#F8F9FC] text-slate-900"
       }`}
     >
       {/* DESKTOP-ONLY TOP COMMAND BAR (HIDDEN ON MOBILE) */}
