@@ -1179,41 +1179,66 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
       </div>
 
       {showAppChrome && (
-        <nav
-          className={`gc-ios-tabbar ${
-            isDarkTheme ? "gc-ios-tabbar-dark" : "gc-ios-tabbar-light"
-          }`}
-        >
-          {activeTabs.map((tab) => {
-            const active = pendingTab ? pendingTab === tab.href : isTabActive(tab);
-            return (
-              <button
-                key={tab.href}
-                type="button"
-                onClick={() => {
-                  if (!isTabActive(tab)) {
-                    triggerHaptic("LIGHT");
-                    setPendingTab(tab.href);
-                    router.push(tab.href);
-                  }
-                }}
-                className={`gc-ios-tab-item ${active ? "active" : ""}`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="gcActiveTabIndicator"
-                    transition={{ type: "spring", stiffness: 500, damping: 36 }}
-                    className="gc-ios-tab-indicator"
-                  />
-                )}
-                <span className="gc-ios-tab-icon">
-                  <NavIcon name={tab.icon} active={active} className="w-[20px] h-[20px]" />
-                </span>
-                <span className="gc-ios-tab-label">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <div className="gc-float-dock-wrap" aria-label="Bottom Navigation">
+          <nav
+            className={`gc-float-pill ${
+              isDarkTheme ? "gc-float-pill-dark" : "gc-float-pill-light"
+            }`}
+          >
+            {activeTabs.map((tab) => {
+              const active = pendingTab ? pendingTab === tab.href : isTabActive(tab);
+              return (
+                <button
+                  key={tab.href}
+                  type="button"
+                  aria-label={tab.label}
+                  onClick={() => {
+                    if (!isTabActive(tab)) {
+                      triggerHaptic("LIGHT");
+                      setPendingTab(tab.href);
+                      router.push(tab.href);
+                    }
+                  }}
+                  className={`gc-float-tab ${active ? "active" : ""}`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="gcFloatActivePill"
+                      transition={{ type: "spring", stiffness: 480, damping: 34 }}
+                      className="gc-float-tab-bg"
+                    />
+                  )}
+                  <span className="gc-float-tab-icon relative">
+                    <NavIcon name={tab.icon} active={active} className="w-[19px] h-[19px]" />
+                    {tab.icon === "live" && !active && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#141822]" />
+                    )}
+                  </span>
+                  {active && <span className="gc-float-tab-label">{tab.label}</span>}
+                </button>
+              );
+            })}
+          </nav>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            onClick={() => {
+              triggerHaptic("MEDIUM");
+              window.dispatchEvent(new CustomEvent("open-guru-ai"));
+            }}
+            aria-label={isTeacherRoute ? "Open Faculty AI Co-Pilot" : "Open GuruAI"}
+            className={`gc-float-ai-orb ${
+              isTeacherRoute ? "gc-float-ai-orb-teacher" : "gc-float-ai-orb-student"
+            }`}
+          >
+            <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#141822]" />
+            <svg className="w-[22px] h-[22px] text-white" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2.8L14.1 9.6L21 11.7L14.1 13.8L12 20.6L9.9 13.8L3 11.7L9.9 9.6L12 2.8Z" />
+              <circle cx="18.2" cy="5.6" r="1.35" opacity="0.9" />
+            </svg>
+          </motion.button>
+        </div>
       )}
 
       <FloatingAiBuddy />

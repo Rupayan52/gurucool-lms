@@ -17,17 +17,12 @@ a {
 }
 
 button:active, [role="button"]:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
-html {
+html, body {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
-  overflow-x: clip;
-}
-
-body {
-  -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
 }
 
@@ -37,7 +32,6 @@ input, textarea, select, [contenteditable="true"] {
 }
 
 @media (max-width: 1023px) {
-  /* Single clean native scroll container — NEVER set overflow-y:auto on both html & body */
   html {
     height: auto !important;
     overflow-x: clip !important;
@@ -54,7 +48,8 @@ input, textarea, select, [contenteditable="true"] {
 
   aside,
   [data-desktop-topbar="true"],
-  [data-desktop-sidebar="true"] {
+  [data-desktop-sidebar="true"],
+  [data-gc-legacy-fab="true"] {
     display: none !important;
   }
 
@@ -64,7 +59,7 @@ input, textarea, select, [contenteditable="true"] {
 
   .gc-mobile-shell-active {
     padding-top: 58px !important;
-    padding-bottom: 92px !important;
+    padding-bottom: 104px !important;
     min-height: 100dvh !important;
   }
 
@@ -75,7 +70,7 @@ input, textarea, select, [contenteditable="true"] {
   }
 }
 
-/* Flagship 58px Minimal Glass Top Bar */
+/* Flagship 58px Top Glass Bar */
 .gc-ios-topbar {
   position: fixed;
   top: 0;
@@ -92,24 +87,24 @@ input, textarea, select, [contenteditable="true"] {
 }
 
 .gc-ios-topbar-dark {
-  background: rgba(11, 15, 25, 0.88);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(11, 15, 25, 0.90);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   color: #f8fafc;
 }
 
 .gc-ios-topbar-light {
-  background: rgba(248, 249, 252, 0.9);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(244, 246, 252, 0.92);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
   color: #0f172a;
 }
 
 .gc-back-toast {
   position: fixed;
-  bottom: 92px;
+  bottom: 90px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
-  background: rgba(15, 23, 42, 0.94);
+  background: rgba(15, 23, 42, 0.95);
   color: #ffffff;
   padding: 8px 16px;
   border-radius: 999px;
@@ -121,94 +116,118 @@ input, textarea, select, [contenteditable="true"] {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
-/* Flagship 5-Tab Bottom Glass Bar */
-.gc-ios-tabbar {
+/* Google Photos–Inspired Floating Capsule Dock + Detached Circular AI Orb */
+.gc-float-dock-wrap {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: calc(66px + env(safe-area-inset-bottom, 0px));
-  padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   z-index: 9000;
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  backdrop-filter: saturate(180%) blur(22px);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
 }
 
-.gc-ios-tabbar-dark {
-  background: rgba(11, 15, 25, 0.94);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
-}
-
-.gc-ios-tabbar-light {
-  background: rgba(255, 255, 255, 0.95);
-  border-top: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.06);
-}
-
-.gc-ios-tab-item {
-  position: relative;
+.gc-float-pill {
+  pointer-events: auto;
   flex: 1;
+  min-width: 0;
+  height: 58px;
+  border-radius: 999px;
+  padding: 6px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 4px 2px;
+  justify-content: space-between;
+  gap: 2px;
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+}
+
+.gc-float-pill-dark {
+  background: rgba(20, 24, 34, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+
+.gc-float-pill-light {
+  background: rgba(18, 22, 34, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.30), 0 1px 0 rgba(255, 255, 255, 0.12) inset;
+}
+
+.gc-float-tab {
+  position: relative;
+  z-index: 1;
+  height: 46px;
+  min-width: 38px;
+  border-radius: 999px;
   border: none;
   background: transparent;
-  color: #64748b;
-}
-
-.gc-ios-tab-icon {
+  color: rgba(226, 232, 240, 0.68);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 26px;
+  gap: 6px;
+  padding: 0 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gc-float-tab.active {
+  color: #ffffff;
+  padding: 0 13px;
+  flex: 1 1 auto;
+  max-width: 132px;
+}
+
+.gc-float-tab-bg {
+  position: absolute;
+  inset: 0;
   border-radius: 999px;
-  transition: transform 0.16s ease, background-color 0.18s ease, color 0.18s ease;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  z-index: -1;
 }
 
-.gc-ios-tab-label {
-  font-size: 10.5px;
-  font-weight: 600;
+.gc-float-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gc-float-tab-label {
+  font-size: 12.5px;
+  font-weight: 700;
   letter-spacing: -0.01em;
+  line-height: 1;
 }
 
-.gc-ios-tab-indicator {
-  display: none;
+.gc-float-ai-orb {
+  pointer-events: auto;
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
-.gc-ios-tabbar-light .gc-ios-tab-item.active {
-  color: #0f172a;
+.gc-float-ai-orb-student {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+  box-shadow: 0 12px 28px rgba(109, 40, 217, 0.48), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
 }
 
-.gc-ios-tabbar-light .gc-ios-tab-item.active .gc-ios-tab-icon {
-  background: rgba(79, 70, 229, 0.11);
-  color: #4f46e5;
-}
-
-.gc-ios-tabbar-light .gc-ios-tab-item.active .gc-ios-tab-label {
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.gc-ios-tabbar-dark .gc-ios-tab-item.active {
-  color: #ffffff;
-}
-
-.gc-ios-tabbar-dark .gc-ios-tab-item.active .gc-ios-tab-icon {
-  background: rgba(99, 102, 241, 0.22);
-  color: #a5b4fc;
-}
-
-.gc-ios-tabbar-dark .gc-ios-tab-item.active .gc-ios-tab-label {
-  font-weight: 800;
-  color: #ffffff;
+.gc-float-ai-orb-teacher {
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 52%, #4f46e5 100%);
+  box-shadow: 0 12px 28px rgba(225, 29, 72, 0.44), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
 }
 
 .hide-scrollbar::-webkit-scrollbar { display: none; }

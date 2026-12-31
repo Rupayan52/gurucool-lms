@@ -638,7 +638,7 @@ export function FloatingAiBuddy() {
   return (
     <>
       {!isHiddenRoute && !open && (
-        <motion.button
+        <motion.button data-gc-legacy-fab="true"
           type="button"
           whileHover={{ scale: 1.04, y: -2 }}
           whileTap={{ scale: 0.94 }}
