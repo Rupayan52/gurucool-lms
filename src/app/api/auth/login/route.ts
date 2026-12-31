@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
-    const token = jwt.sign({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET!, { expiresIn: "1d" });
+    const token = jwt.sign({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET!, { expiresIn: "30d" });
     const cookieStore = await cookies();
 
     // Enterprise Multi-Session: Assign a role-specific namespace to the cookie
@@ -32,8 +32,8 @@ export async function POST(req: Request) {
     cookieStore.set(tokenName, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 86400,
+      sameSite: "lax",
+      maxAge: 2592000,
       path: "/",
     });
 

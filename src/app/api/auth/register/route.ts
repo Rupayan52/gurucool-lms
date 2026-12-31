@@ -26,10 +26,12 @@ export async function POST(req: Request) {
       data: { name, email, passwordHash: hashedPassword, role: assignedRole } 
     });
 
-    const token = jwt.sign({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+    const token = jwt.sign({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }, process.env.JWT_SECRET!, { expiresIn: "30d" });
     const cookieStore = await cookies();
-    cookieStore.set("auth_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 604800, path: "/" });
-    cookieStore.set("user_role", user.role, { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 604800, path: "/" });
+    const roleCookieName = (user.role === "TEACHER" || user.role === "FACULTY") ? "token_teacher" : "token_student";
+    cookieStore.set(roleCookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 2592000, path: "/" });
+    cookieStore.set("auth_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 2592000, path: "/" });
+    cookieStore.set("user_role", user.role, { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 2592000, path: "/" });
 
     return NextResponse.json({ success: true, role: user.role });
   } catch (error) {

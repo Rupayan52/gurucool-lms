@@ -271,3 +271,22 @@ html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-icon,
 html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-label {
   color: #FFFFFF !important;
 }
+
+
+/* Native APK Touch & Selection Lock */
+html, body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overscroll-behavior-y: none;
+}
+
+button, a, nav, header, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}

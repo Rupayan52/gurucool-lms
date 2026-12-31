@@ -109,17 +109,26 @@ export function middleware(req: NextRequest) {
     return applyHeaders(req, NextResponse.next({ request: { headers: requestHeaders } }));
   }
 
+  // 4.5 Inside Android APK WebView, use the native dark auth launch screen instead of web login/register pages
+  const isNativeWebView = /\bwv\b|GuruCoolApp/i.test(req.headers.get("user-agent") || "");
+  if (isNativeWebView && pathname === "/login") {
+    return applyHeaders(req, NextResponse.redirect(new URL("/", req.url)));
+  }
+  if (isNativeWebView && pathname === "/register") {
+    return applyHeaders(req, NextResponse.redirect(new URL("/?mode=register", req.url)));
+  }
+
   // 5. Protect Web Portal Pages
   const teacherToken = req.cookies.get("token_teacher")?.value;
   const studentToken = req.cookies.get("token_student")?.value;
   const legacyToken = req.cookies.get("auth_token")?.value;
 
   if (pathname.startsWith("/teacher") && !teacherToken && !legacyToken) {
-    return applyHeaders(req, NextResponse.redirect(new URL("/login", req.url)));
+    return applyHeaders(req, NextResponse.redirect(new URL(isNativeWebView ? "/" : "/login", req.url)));
   }
 
   if (pathname.startsWith("/dashboard") && !studentToken && !legacyToken && !teacherToken) {
-    return applyHeaders(req, NextResponse.redirect(new URL("/login", req.url)));
+    return applyHeaders(req, NextResponse.redirect(new URL(isNativeWebView ? "/" : "/login", req.url)));
   }
 
   return applyHeaders(req, NextResponse.next());
