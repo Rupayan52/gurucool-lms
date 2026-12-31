@@ -531,7 +531,7 @@ export default function DashboardLayout({
         )}
 
         <main
-          className={`flex-1 overflow-y-auto select-text transition-colors duration-200 ${
+          className={`flex-1 overflow-visible lg:overflow-y-auto select-text transition-colors duration-200 ${
             isDark ? "bg-[#0F111A] text-slate-100" : "bg-[#F7F8FA] text-slate-900"
           }`}
         >

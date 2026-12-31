@@ -25,21 +25,19 @@ interface DrawerLink {
 }
 
 const STUDENT_TABS: NavItem[] = [
-  { href: "/dashboard", label: "Study", icon: "study", matchExact: true },
+  { href: "/dashboard", label: "Home", icon: "study", matchExact: true },
   { href: "/dashboard/player", label: "Live", icon: "live" },
   { href: "/dashboard/curriculum", label: "Courses", icon: "courses" },
   { href: "/dashboard/doubts", label: "Doubts", icon: "doubts" },
   { href: "/dashboard/forum", label: "Hubs", icon: "hubs" },
-  { href: "/dashboard/profile", label: "Profile", icon: "profile" },
 ];
 
 const TEACHER_TABS: NavItem[] = [
-  { href: "/teacher", label: "Command", icon: "command", matchExact: true },
+  { href: "/teacher", label: "Home", icon: "command", matchExact: true },
   { href: "/teacher/live-classes", label: "Live", icon: "live" },
   { href: "/teacher/curriculum", label: "Syllabus", icon: "courses" },
   { href: "/teacher/doubts", label: "Doubts", icon: "doubts" },
   { href: "/teacher/resolution-center", label: "Hubs", icon: "hubs" },
-  { href: "/teacher/profile", label: "Profile", icon: "profile" },
 ];
 
 interface UserSummary {
@@ -103,8 +101,13 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
     const savedTheme = (localStorage.getItem("gc_theme_mode") ||
       localStorage.getItem("gurucool-theme")) as "dark" | "light" | null;
+    const inNativeApk = Boolean((window as any).ReactNativeWebView) || /\bwv\b|GuruCoolApp/i.test(navigator.userAgent || "");
     const activeTheme: "dark" | "light" =
-      savedTheme === "dark" || savedTheme === "light" ? savedTheme : "light";
+      savedTheme === "dark" || savedTheme === "light"
+        ? savedTheme
+        : inNativeApk
+        ? "dark"
+        : "light";
 
     setThemeMode(activeTheme);
     document.documentElement.setAttribute("data-gc-theme", activeTheme);
@@ -719,7 +722,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
             isDarkTheme ? "gc-ios-topbar-dark" : "gc-ios-topbar-light"
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -727,20 +730,20 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                 setProfileMenuOpen(false);
                 setDrawerOpen(true);
               }}
-              aria-label="Open Navigation Menu"
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+              aria-label="Open Menu"
+              className={`w-9 h-9 -ml-1 rounded-full flex items-center justify-center transition-colors shrink-0 ${
                 isDarkTheme
-                  ? "bg-slate-800/80 border-slate-700/80 text-slate-200 hover:bg-slate-800"
-                  : "bg-slate-100/90 border-slate-200/90 text-slate-700 hover:bg-slate-200/70"
+                  ? "text-slate-200 hover:bg-white/10"
+                  : "text-slate-700 hover:bg-slate-900/5"
               }`}
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
-                <path strokeLinecap="round" d="M4 7h16M4 12h12M4 17h16" />
+              <svg className="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" d="M4 7.5h16M4 16.5h11" />
               </svg>
             </button>
 
             <div
-              className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+              className="flex items-center gap-2 min-w-0 cursor-pointer"
               onClick={() => {
                 triggerHaptic("LIGHT");
                 router.push(isTeacherRoute ? "/teacher" : "/dashboard");
@@ -749,31 +752,15 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
               <img
                 src="/gurucool-logo.svg"
                 alt="GuruCool"
-                className="w-9 h-9 rounded-xl object-cover border border-indigo-400/30 shadow-xs shrink-0"
+                className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-white/15"
               />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-indigo-500">
-                    GuruCool
-                  </span>
-                  <span
-                    className={`text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${
-                      isTeacherRoute
-                        ? "bg-rose-500/15 text-rose-500"
-                        : "bg-indigo-500/15 text-indigo-500"
-                    }`}
-                  >
-                    {activeRole}
-                  </span>
-                </div>
-                <h1 className="text-[15px] font-black tracking-tight truncate leading-tight">
-                  {activeTitle}
-                </h1>
-              </div>
+              <h1 className="text-[17px] font-extrabold tracking-tight truncate leading-none">
+                {activeTitle === "Study" ? "GuruCool" : activeTitle}
+              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <NotificationBell role={isTeacherRoute ? "TEACHER" : "STUDENT"} />
             <button
               type="button"
@@ -782,37 +769,29 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                 setDrawerOpen(false);
                 setProfileMenuOpen((prev) => !prev);
               }}
-              className={`relative flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border transition-all ${
-                isDarkTheme
-                  ? "bg-slate-800/90 hover:bg-slate-800 border-slate-700"
-                  : "bg-white hover:bg-slate-50 border-slate-200/90 shadow-xs"
-              }`}
-              aria-label="Open Profile Menu"
+              aria-label="Account & Settings"
+              className="relative w-9 h-9 rounded-full flex items-center justify-center focus:outline-none shrink-0"
             >
-              <div className="relative w-7 h-7 shrink-0">
-                <div
-                  className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center overflow-hidden ${
-                    isTeacherRoute
-                      ? "bg-gradient-to-br from-rose-500 to-indigo-600 text-white"
-                      : "bg-gradient-to-br from-indigo-600 to-violet-500 text-white"
-                  }`}
-                >
-                  {currentUser?.avatarUrl ? (
-                    <img src={currentUser.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
-                  ) : (
-                    avatarInitial
-                  )}
-                </div>
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
-                    isDarkTheme ? "border-slate-900" : "border-white"
-                  } ${presenceDotColor}`}
-                />
+              <div
+                className={`w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center overflow-hidden ring-2 ${
+                  isDarkTheme ? "ring-white/15" : "ring-slate-900/10"
+                } ${
+                  isTeacherRoute
+                    ? "bg-gradient-to-br from-rose-500 to-indigo-600 text-white"
+                    : "bg-gradient-to-br from-indigo-500 to-violet-600 text-white"
+                }`}
+              >
+                {currentUser?.avatarUrl ? (
+                  <img src={currentUser.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                ) : (
+                  avatarInitial
+                )}
               </div>
-              <span className="text-xs font-extrabold max-w-[76px] truncate">{firstName}</span>
-              <svg className="w-3.5 h-3.5 opacity-60" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
-              </svg>
+              <span
+                className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
+                  isDarkTheme ? "border-[#0B0F19]" : "border-[#F8F9FC]"
+                } ${presenceDotColor}`}
+              />
             </button>
           </div>
         </header>
@@ -1195,15 +1174,9 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         )}
       </AnimatePresence>
 
-      <motion.div
-        key={pathname}
-        initial={{ opacity: 0.72, y: 5 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-        className="gc-fast-viewport"
-      >
+      <div className="gc-fast-viewport">
         {children}
-      </motion.div>
+      </div>
 
       {showAppChrome && (
         <nav

@@ -2,27 +2,55 @@
   min-height: 100%;
 }
 
-button, a, [role="button"] {
+button, [role="button"] {
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
-  transition: transform 0.1s ease, background-color 0.12s ease !important;
+  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
 }
 
-button:active, a:active, [role="button"]:active {
-  transform: scale(0.97) !important;
+a {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+
+button:active, [role="button"]:active {
+  transform: scale(0.97);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overflow-x: clip;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 @media (max-width: 1023px) {
-  html, body {
+  /* Single clean native scroll container — NEVER set overflow-y:auto on both html & body */
+  html {
     height: auto !important;
-    min-height: 100dvh !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
-  
+  body {
+    display: block !important;
+    height: auto !important;
+    min-height: 100dvh !important;
+    overflow: visible !important;
+  }
 
   aside,
   [data-desktop-topbar="true"],
@@ -34,55 +62,50 @@ button:active, a:active, [role="button"]:active {
     font-size: 16px !important;
   }
 
-  /* Broadened 64px top header clearance + 70px bottom tabbar clearance */
   .gc-mobile-shell-active {
-    padding-top: 66px !important;
-    padding-bottom: 88px !important;
+    padding-top: 58px !important;
+    padding-bottom: 92px !important;
     min-height: 100dvh !important;
   }
 
-  .gc-mobile-shell-active main,
-  .gc-mobile-shell-active .p-10,
-  .gc-mobile-shell-active .lg\:p-10,
-  .gc-mobile-shell-active .p-8 {
-    padding: 14px !important;
+  .gc-mobile-shell-active main {
+    overflow: visible !important;
+    height: auto !important;
     border-left: none !important;
   }
 }
 
-/* Broadened, Prominent 64px Executive Mobile Header */
+/* Flagship 58px Minimal Glass Top Bar */
 .gc-ios-topbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 64px;
+  height: 58px;
   z-index: 8000;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
-  backdrop-filter: saturate(160%) blur(14px);
-  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  padding: 0 16px;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 .gc-ios-topbar-dark {
-  background: rgba(11, 15, 25, 0.94);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(11, 15, 25, 0.88);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   color: #f8fafc;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
 }
 
 .gc-ios-topbar-light {
-  background: rgba(255, 255, 255, 0.95);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(248, 249, 252, 0.9);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   color: #0f172a;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
 }
 
 .gc-back-toast {
   position: fixed;
-  bottom: 84px;
+  bottom: 92px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -95,86 +118,106 @@ button:active, a:active, [role="button"]:active {
   display: flex;
   align-items: center;
   gap: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
+/* Flagship 5-Tab Bottom Glass Bar */
 .gc-ios-tabbar {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  height: 68px;
-  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  height: calc(66px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   z-index: 9000;
   display: flex;
   align-items: center;
   justify-content: space-around;
-  backdrop-filter: saturate(160%) blur(16px);
-  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
 }
 
 .gc-ios-tabbar-dark {
-  background: rgba(15, 19, 30, 0.96);
+  background: rgba(11, 15, 25, 0.94);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
 }
 
 .gc-ios-tabbar-light {
-  background: rgba(255, 255, 255, 0.96);
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.05);
+  background: rgba(255, 255, 255, 0.95);
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.06);
 }
 
 .gc-ios-tab-item {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 5px 2px;
-  border-radius: 12px;
+  gap: 3px;
+  padding: 4px 2px;
   border: none;
   background: transparent;
   color: #64748b;
 }
 
-.gc-ios-tabbar-dark .gc-ios-tab-item.active {
-  color: #818cf8;
-  background: rgba(99, 102, 241, 0.15);
-}
-
-.gc-ios-tabbar-light .gc-ios-tab-item.active {
-  color: #4f46e5;
-  background: rgba(79, 70, 229, 0.1);
-}
-
 .gc-ios-tab-icon {
-  font-size: 16px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 999px;
+  transition: transform 0.16s ease, background-color 0.18s ease, color 0.18s ease;
 }
 
 .gc-ios-tab-label {
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .gc-ios-tab-indicator {
-  width: 14px;
-  height: 2.5px;
-  border-radius: 999px;
-  background: currentColor;
-  margin-top: 1px;
+  display: none;
+}
+
+.gc-ios-tabbar-light .gc-ios-tab-item.active {
+  color: #0f172a;
+}
+
+.gc-ios-tabbar-light .gc-ios-tab-item.active .gc-ios-tab-icon {
+  background: rgba(79, 70, 229, 0.11);
+  color: #4f46e5;
+}
+
+.gc-ios-tabbar-light .gc-ios-tab-item.active .gc-ios-tab-label {
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gc-ios-tabbar-dark .gc-ios-tab-item.active {
+  color: #ffffff;
+}
+
+.gc-ios-tabbar-dark .gc-ios-tab-item.active .gc-ios-tab-icon {
+  background: rgba(99, 102, 241, 0.22);
+  color: #a5b4fc;
+}
+
+.gc-ios-tabbar-dark .gc-ios-tab-item.active .gc-ios-tab-label {
+  font-weight: 800;
+  color: #ffffff;
 }
 
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-
-/* ==========================================================================
-   WARM DAYLIGHT EDITORIAL HOMEPAGE SURFACE (ISOLATED FROM PORTAL THEME)
-   ========================================================================== */
+/* Public Web Marketing Surface */
 #gc-home-surface {
-  background-color: #FAF9F6 !important;
-  color: #111827 !important;
+  background-color: #FBF9F5 !important;
+  color: #141518 !important;
   color-scheme: light;
 }
 
@@ -183,110 +226,7 @@ button:active, a:active, [role="button"]:active {
   background-size: 22px 22px;
 }
 
-/* ==========================================================================
-   EDITORIAL WARM CANVAS UTILITIES (PUBLIC HOME ONLY)
-   ========================================================================== */
-#gc-home-surface {
-  background-color: #FBF9F5 !important;
-  color: #141518 !important;
-  color-scheme: light;
-}
-
 .gc-editorial-grain {
   background-image: radial-gradient(rgba(20, 21, 24, 0.055) 1px, transparent 1px);
   background-size: 24px 24px;
-}
-
-/* ==========================================================================
-   GURUCOOL 2.0 PRECISION NATIVE BOTTOM TAB BAR POLISH
-   ========================================================================== */
-.gc-ios-tab-item {
-  position: relative;
-}
-
-.gc-ios-tab-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.18s ease, color 0.18s ease;
-}
-
-.gc-ios-tab-item.active .gc-ios-tab-icon {
-  transform: translateY(-1px);
-  color: #4F46E5;
-}
-
-html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-icon,
-html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-label {
-  color: #818CF8;
-}
-
-.gc-ios-tab-item.active .gc-ios-tab-indicator {
-  position: absolute !important;
-  top: 0 !important;
-  bottom: auto !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  width: 28px !important;
-  height: 2.5px !important;
-  border-radius: 0 0 999px 999px !important;
-  background: #4F46E5 !important;
-}
-
-html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-indicator {
-  background: #818CF8 !important;
-}
-
-/* RAZOR-CLEAN NATIVE TAB BAR v3 */
-.gc-ios-tab-item,
-.gc-ios-tab-item.active {
-  background: transparent !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.gc-ios-tab-item:active .gc-ios-tab-icon {
-  transform: scale(0.88);
-}
-
-.gc-ios-tab-item.active .gc-ios-tab-indicator {
-  width: 34px !important;
-  height: 3px !important;
-  border-radius: 0 0 999px 999px !important;
-  background: #141518 !important;
-}
-
-html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-indicator {
-  background: #818CF8 !important;
-}
-
-.gc-ios-tab-item.active .gc-ios-tab-icon,
-.gc-ios-tab-item.active .gc-ios-tab-label {
-  color: #141518 !important;
-  font-weight: 800 !important;
-}
-
-html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-icon,
-html[data-gc-theme="dark"] .gc-ios-tab-item.active .gc-ios-tab-label {
-  color: #FFFFFF !important;
-}
-
-
-/* Native APK Touch & Selection Lock */
-html, body {
-  -webkit-tap-highlight-color: transparent;
-  -webkit-touch-callout: none;
-  overscroll-behavior-y: none;
-}
-
-button, a, nav, header, [role="button"] {
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-input, textarea, select, [contenteditable="true"] {
-  -webkit-user-select: text;
-  user-select: text;
 }
