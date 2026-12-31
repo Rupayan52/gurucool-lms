@@ -373,6 +373,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!showAppChrome || typeof window === "undefined") return;
+    document.body.classList.remove("gc-modal-open");
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -1242,7 +1243,7 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
         )}
       </AnimatePresence>
 
-      <div className="gc-fast-viewport">
+      <div key={pathname} className="gc-fast-viewport gc-route-enter">
         {children}
       </div>
 
@@ -1265,6 +1266,9 @@ export default function MobileAppShell({ children }: { children: React.ReactNode
                       triggerHaptic("LIGHT");
                       setPendingTab(tab.href);
                       router.push(tab.href);
+                    } else if (typeof window !== "undefined") {
+                      triggerHaptic("LIGHT");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
                     }
                   }}
                   className={`gc-float-tab ${active ? "active" : ""}`}

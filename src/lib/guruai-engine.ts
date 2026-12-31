@@ -119,7 +119,7 @@ export async function callCloudAiText(params: {
 
   for (let i = 0; i < modelLadder.length; i++) {
     const model = modelLadder[i];
-    const timeoutMs = timeouts[i] ?? 9000;
+    const timeoutMs = timeouts[i] ?? 18000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -196,7 +196,7 @@ export async function callCloudAiJson<T>(params: {
   const modelLadder: readonly string[] =
     params.task === "JSON" ? CLOUD_FAST_JSON_LADDER : CLOUD_REASONING_LADDER;
 
-  const timeouts = [12500, 11000, 9500, 9000];
+  const timeouts = [24000, 21000, 18000, 16000];
   let lastError = "Could not parse structured AI output";
   const enrichedSystem = `${GURUAI_PEDAGOGY_CORE}\n\n${params.system}\n\nSTRICT OUTPUT RULE: Return ONLY raw, valid JSON. Do not include markdown fences, preamble, or commentary.`;
 
@@ -261,7 +261,8 @@ export async function callCloudAiJson<T>(params: {
     }
   }
 
-  throw new Error(`GuruAI structured generation busy (${lastError}). Please tap retry.`);
+  console.error("[GuruAI Structured Generation]", lastError);
+  throw new Error("GuruAI took a moment longer than usual. Tap retry to generate your plan.");
 }
 
 async function acceptLlama32VisionLicense(cfAccountId: string, cfToken: string): Promise<boolean> {

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
 interface NotificationItem {
@@ -80,6 +81,8 @@ export function NotificationBell({ role }: { role: "STUDENT" | "TEACHER" }) {
   const pathname = usePathname();
 
   const [open, setOpen] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => { setPortalReady(true); }, []);
   const [showPrefs, setShowPrefs] = useState(false);
   const [filter, setFilter] = useState<"ALL" | "UNREAD" | "REMINDERS">("ALL");
 
@@ -208,8 +211,10 @@ export function NotificationBell({ role }: { role: "STUDENT" | "TEACHER" }) {
     if (open) {
       const prev = document.body.style.overflow;
       document.body.style.overflow = "hidden";
+      document.body.classList.add("gc-modal-open");
       return () => {
         document.body.style.overflow = prev;
+        document.body.classList.remove("gc-modal-open");
       };
     }
   }, [open]);
@@ -315,7 +320,9 @@ export function NotificationBell({ role }: { role: "STUDENT" | "TEACHER" }) {
       </button>
 
       {/* Calm, Non-Blocking Urgent Toast (ONLY for live-now / 1-on-1 approved outside Quiet Hours) */}
-      <AnimatePresence>
+      {portalReady && createPortal(
+        <>
+          <AnimatePresence>
         {urgentToast && !open && (
           <motion.div
             initial={{ opacity: 0, y: -18, scale: 0.97 }}
@@ -370,7 +377,7 @@ export function NotificationBell({ role }: { role: "STUDENT" | "TEACHER" }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-[9850] bg-slate-950/55 backdrop-blur-[2px] flex items-end sm:items-stretch sm:justify-end"
+            className="fixed inset-0 z-[9850] bg-slate-950/65 backdrop-blur-[4px] flex items-end sm:items-stretch sm:justify-end"
           >
             <motion.div
               initial={{ opacity: 0, y: 40 }}
@@ -710,6 +717,9 @@ export function NotificationBell({ role }: { role: "STUDENT" | "TEACHER" }) {
           </motion.div>
         )}
       </AnimatePresence>
+        </>,
+        document.body
+      )}
     </>
   );
 }
